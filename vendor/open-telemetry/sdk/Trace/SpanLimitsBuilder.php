@@ -89,24 +89,30 @@ class SpanLimitsBuilder
         return $this;
     }
 
+    private static function resolveAttributeLimit(string $specific, ?int $general, int $default): int
+    {
+        return Configuration::getNullableInt($specific) ?? $general ?? $default;
+    }
+
     /**
      * @see https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/configuration/sdk-environment-variables.md#span-limits
      * @phan-suppress PhanDeprecatedClassConstant
      */
     public function build(): SpanLimits
     {
+        $generalAttributeCountLimit = Configuration::getNullableInt(Env::OTEL_ATTRIBUTE_COUNT_LIMIT);
         $attributeCountLimit = $this->attributeCountLimit
-            ?: Configuration::getInt(Env::OTEL_SPAN_ATTRIBUTE_COUNT_LIMIT, SpanLimits::DEFAULT_SPAN_ATTRIBUTE_COUNT_LIMIT);
+            ?? self::resolveAttributeLimit(Env::OTEL_SPAN_ATTRIBUTE_COUNT_LIMIT, $generalAttributeCountLimit, SpanLimits::DEFAULT_SPAN_ATTRIBUTE_COUNT_LIMIT);
         $attributeValueLengthLimit = $this->attributeValueLengthLimit
-            ?: Configuration::getInt(Env::OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT, SpanLimits::DEFAULT_SPAN_ATTRIBUTE_LENGTH_LIMIT);
+            ?? self::resolveAttributeLimit(Env::OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT, Configuration::getNullableInt(Env::OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT), SpanLimits::DEFAULT_SPAN_ATTRIBUTE_LENGTH_LIMIT);
         $eventCountLimit = $this->eventCountLimit
-            ?: Configuration::getInt(Env::OTEL_SPAN_EVENT_COUNT_LIMIT, SpanLimits::DEFAULT_SPAN_EVENT_COUNT_LIMIT);
+            ?? Configuration::getInt(Env::OTEL_SPAN_EVENT_COUNT_LIMIT, SpanLimits::DEFAULT_SPAN_EVENT_COUNT_LIMIT);
         $linkCountLimit = $this->linkCountLimit
-            ?: Configuration::getInt(Env::OTEL_SPAN_LINK_COUNT_LIMIT, SpanLimits::DEFAULT_SPAN_LINK_COUNT_LIMIT);
+            ?? Configuration::getInt(Env::OTEL_SPAN_LINK_COUNT_LIMIT, SpanLimits::DEFAULT_SPAN_LINK_COUNT_LIMIT);
         $attributePerEventCountLimit = $this->attributePerEventCountLimit
-            ?: Configuration::getInt(Env::OTEL_EVENT_ATTRIBUTE_COUNT_LIMIT, SpanLimits::DEFAULT_EVENT_ATTRIBUTE_COUNT_LIMIT);
+            ?? self::resolveAttributeLimit(Env::OTEL_EVENT_ATTRIBUTE_COUNT_LIMIT, $generalAttributeCountLimit, SpanLimits::DEFAULT_EVENT_ATTRIBUTE_COUNT_LIMIT);
         $attributePerLinkCountLimit = $this->attributePerLinkCountLimit
-            ?: Configuration::getInt(Env::OTEL_LINK_ATTRIBUTE_COUNT_LIMIT, SpanLimits::DEFAULT_LINK_ATTRIBUTE_COUNT_LIMIT);
+            ?? self::resolveAttributeLimit(Env::OTEL_LINK_ATTRIBUTE_COUNT_LIMIT, $generalAttributeCountLimit, SpanLimits::DEFAULT_LINK_ATTRIBUTE_COUNT_LIMIT);
 
         if ($attributeValueLengthLimit === PHP_INT_MAX) {
             $attributeValueLengthLimit = null;

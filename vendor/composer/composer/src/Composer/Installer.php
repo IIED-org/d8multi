@@ -26,6 +26,7 @@ use Composer\DependencyResolver\Pool;
 use Composer\DependencyResolver\Request;
 use Composer\DependencyResolver\FilterListPoolFilter;
 use Composer\DependencyResolver\SecurityAdvisoryPoolFilter;
+use Composer\DependencyResolver\CooldownPoolFilter;
 use Composer\DependencyResolver\Solver;
 use Composer\DependencyResolver\SolverProblemsException;
 use Composer\DependencyResolver\PolicyInterface;
@@ -43,6 +44,7 @@ use Composer\Policy\PolicyConfig;
 use Composer\Installer\InstallerEvents;
 use Composer\Installer\SuggestedPackagesReporter;
 use Composer\IO\IOInterface;
+use Composer\Json\JsonFile;
 use Composer\Package\AliasPackage;
 use Composer\Package\RootAliasPackage;
 use Composer\Package\BasePackage;
@@ -71,6 +73,7 @@ use Composer\Script\ScriptEvents;
 use Composer\Semver\Constraint\ConstraintInterface;
 use Composer\Advisory\Auditor;
 use Composer\Util\Platform;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 
 /**
  * @author Jordi Boggiano <j.boggiano@seld.be>
@@ -260,6 +263,8 @@ class Installer
      */
     public function run(): int
     {
+        $gcWasEnabled = gc_enabled();
+
         // Disable GC to save CPU cycles, as the dependency solver can create hundreds of thousands
         // of PHP objects, the GC can spend quite some time walking the tree of references looking
         // for stuff to collect while there is nothing to collect. This slows things down dramatically
@@ -267,6 +272,23 @@ class Installer
         gc_collect_cycles();
         gc_disable();
 
+        try {
+            return $this->doRun($gcWasEnabled);
+        } finally {
+            // re-enable GC on every exit path, so a failed install or update does not leave
+            // a long-running process (e.g. Composer used as a library) without garbage collection
+            if ($gcWasEnabled && !defined('HHVM_VERSION')) {
+                gc_enable();
+            }
+        }
+    }
+
+    /**
+     * @throws \Exception
+     * @phpstan-return self::ERROR_*
+     */
+    private function doRun(bool $gcWasEnabled): int
+    {
         if ($this->updateAllowList !== null && $this->updateMirrors) {
             throw new \RuntimeException("The installer options updateMirrors and updateAllowList are mutually exclusive.");
         }
@@ -360,7 +382,7 @@ class Installer
             }
 
             $replacement = is_string($package->getReplacementPackage())
-                ? 'Use ' . $package->getReplacementPackage() . ' instead'
+                ? 'Use ' . OutputFormatter::escape($package->getReplacementPackage()) . ' instead'
                 : 'No replacement was suggested';
 
             $this->io->writeError(
@@ -442,7 +464,7 @@ class Installer
         }
 
         // re-enable GC except on HHVM which triggers a warning here
-        if (!defined('HHVM_VERSION')) {
+        if ($gcWasEnabled && !defined('HHVM_VERSION')) {
             gc_enable();
         }
 
@@ -450,10 +472,11 @@ class Installer
 
         if ($auditConfig->audit) {
             if ($this->update && !$this->install) {
-                $packages = $lockedRepository->getCanonicalPackages();
+                // aliases are included as a branch alias version can match advisories which the dev-* branch cannot
+                $packages = $lockedRepository->getPackages();
                 $target = 'locked';
             } else {
-                $packages = $localRepo->getCanonicalPackages();
+                $packages = $localRepo->getPackages();
                 $target = 'installed';
             }
             if (count($packages) > 0) {
@@ -513,7 +536,6 @@ class Installer
         $this->io->writeError('<info>Loading composer repositories with package information</info>');
 
         // creating repository set
-        $policy = $this->createPolicy(true, $lockedRepository);
         $repositorySet = $this->createRepositorySet(true, $platformRepo, $aliases);
         $repositories = $this->repositoryManager->getRepositories();
         foreach ($repositories as $repository) {
@@ -531,7 +553,8 @@ class Installer
             $request->setUpdateAllowList($this->updateAllowList, $this->updateAllowTransitiveDependencies);
         }
 
-        $pool = $repositorySet->createPool($request, $this->io, $this->eventDispatcher, $this->createPoolOptimizer($policy), $this->ignoredTypes, $this->allowedTypes, $this->createSecurityAuditPoolFilter(), $this->createFilterListPoolFilter(ListPolicyConfig::BLOCK_SCOPE_UPDATE));
+        $policy = $this->createPolicy(true, $request);
+        $pool = $repositorySet->createPool($request, $this->io, $this->eventDispatcher, $this->createPoolOptimizer($policy), $this->ignoredTypes, $this->allowedTypes, $this->createSecurityAuditPoolFilter(), $this->createFilterListPoolFilter(ListPolicyConfig::BLOCK_SCOPE_UPDATE), $this->createCooldownPoolFilter());
 
         $this->io->writeError('<info>Updating dependencies</info>');
 
@@ -560,7 +583,8 @@ class Installer
         $this->io->writeError("Analyzed ".count($pool)." packages to resolve dependencies", true, IOInterface::VERBOSE);
         $this->io->writeError("Analyzed ".$ruleSetSize." rules to resolve dependencies", true, IOInterface::VERBOSE);
 
-        $pool = null;
+        // the policy caches results per pool object id, which may get recycled, so drop it with the pool
+        $pool = $policy = null;
 
         if (!$this->lockTransaction->getOperations()) {
             $this->io->writeError('Nothing to modify in lock file');
@@ -570,7 +594,7 @@ class Installer
             }
         }
 
-        $exitCode = $this->extractDevPackages($this->lockTransaction, $platformRepo, $aliases, $policy, $lockedRepository);
+        $exitCode = $this->extractDevPackages($this->lockTransaction, $platformRepo, $aliases, $this->createPolicy(true, $request), $lockedRepository);
         if ($exitCode !== 0) {
             return $exitCode;
         }
@@ -750,6 +774,12 @@ class Installer
      */
     protected function doInstall(InstalledRepositoryInterface $localRepo, bool $alreadySolved = false): int
     {
+        if (!$alreadySolved && ($this->locker->getLockData()['content-hash'] ?? null) === JsonFile::CONFLICTED_CONTENT_HASH) {
+            $this->io->writeError('<error>'.JsonFile::CONFLICTED_CONTENT_HASH.'</error>', true, IOInterface::QUIET);
+
+            return self::ERROR_LOCK_FILE_INVALID;
+        }
+
         if ($this->config->get('lock')) {
             $this->io->writeError('<info>Installing dependencies from lock file'.($this->devMode ? ' (including require-dev)' : '').'</info>');
         }
@@ -976,7 +1006,7 @@ class Installer
         return $repositorySet;
     }
 
-    private function createPolicy(bool $forUpdate, ?LockArrayRepository $lockedRepo = null): DefaultPolicy
+    private function createPolicy(bool $forUpdate, ?Request $request = null): DefaultPolicy
     {
         $preferStable = null;
         $preferLowest = null;
@@ -994,10 +1024,11 @@ class Installer
         }
 
         $preferredVersions = null;
-        if ($forUpdate && $this->minimalUpdate && $lockedRepo !== null) {
+        $lockedRepo = $request !== null ? $request->getLockedRepository() : null;
+        if ($forUpdate && $this->minimalUpdate && $request !== null && $lockedRepo !== null) {
             $preferredVersions = [];
             foreach ($lockedRepo->getPackages() as $pkg) {
-                if ($pkg instanceof AliasPackage || ($this->updateAllowList !== null && in_array($pkg->getName(), $this->updateAllowList, true))) {
+                if ($pkg instanceof AliasPackage || $request->isInUpdateAllowList($pkg->getName())) {
                     continue;
                 }
                 $preferredVersions[$pkg->getName()] = $pkg->getVersion();
@@ -1193,6 +1224,19 @@ class Installer
         }
 
         return new FilterListPoolFilter($policyConfig, new FilterListAuditor(), $this->repositoryManager->getHttpDownloader(), $blockScope, $this->repositoryManager->getRepositories(), $this->io);
+    }
+
+    private function createCooldownPoolFilter(): ?CooldownPoolFilter
+    {
+        $policyConfig = $this->getPolicyConfig();
+
+        // Cooldown blocks during update/require only for now, and is skipped when
+        // only refreshing mirror/dist information (no version changes happen then)
+        if ($policyConfig->enabled && $policyConfig->cooldown->shouldBlock(ListPolicyConfig::BLOCK_SCOPE_UPDATE) && !$this->updateMirrors) {
+            return new CooldownPoolFilter($policyConfig->cooldown);
+        }
+
+        return null;
     }
 
     /**
