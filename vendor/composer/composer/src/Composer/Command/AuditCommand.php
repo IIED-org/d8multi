@@ -16,6 +16,7 @@ use Composer\Composer;
 use Composer\FilterList\FilterListProvider\FilterListProviderSet;
 use Composer\Policy\ListPolicyConfig;
 use Composer\Policy\PolicyConfig;
+use Composer\Repository\PlatformRepository;
 use Composer\Repository\RepositorySet;
 use Composer\Repository\RepositoryUtils;
 use Symfony\Component\Console\Input\InputInterface;
@@ -38,7 +39,8 @@ class AuditCommand extends BaseCommand
                 new InputOption('locked', null, InputOption::VALUE_NONE, 'Audit based on the lock file instead of the installed packages.'),
                 new InputOption('abandoned', null, InputOption::VALUE_REQUIRED, 'Behavior on abandoned packages. Must be "ignore", "report", or "fail".', null, ListPolicyConfig::AUDITS),
                 new InputOption('ignore-severity', null, InputOption::VALUE_IS_ARRAY | InputOption::VALUE_REQUIRED, 'Ignore advisories of a certain severity level.', [], ['low', 'medium', 'high', 'critical']),
-                new InputOption('ignore-unreachable', null, InputOption::VALUE_NONE, 'Ignore repositories that are unreachable or return a non-200 status code.'),
+                new InputOption('ignore-unreachable', null, InputOption::VALUE_NONE, 'Ignore repositories and dependency policy sources that are unreachable or return a non-200 status code.'),
+                new InputOption('direct', 'D', InputOption::VALUE_NONE, 'Only audit packages directly required by the root package, skipping transitive dependencies.'),
             ])
             ->setHelp(
                 <<<EOT
@@ -46,7 +48,9 @@ The <info>audit</info> command checks for security vulnerability advisories for 
 
 If you do not want to include dev dependencies in the audit you can omit them with --no-dev
 
-If you want to ignore repositories that are unreachable or return a non-200 status code, use --ignore-unreachable
+If you only want to audit packages your root package requires directly, use --direct (-D)
+
+If you want to ignore repositories and dependency policy sources that are unreachable or return a non-200 status code, use --ignore-unreachable
 
 Read more at https://getcomposer.org/doc/03-cli.md#audit
 EOT
@@ -60,9 +64,22 @@ EOT
         $packages = $this->getPackages($composer, $input);
 
         if (count($packages) === 0) {
-            if ($composer->getPackage()->getRequires() !== []
-                || (!$input->getOption('no-dev') && $composer->getPackage()->getDevRequires() !== [])) {
-                $this->getIO()->writeError('No installed packages found. Please run "composer install" before running "audit" or pass "--locked" to audit the lock file.');
+            $rootPackage = $composer->getPackage();
+            $requires = $rootPackage->getRequires();
+            if (!$input->getOption('no-dev')) {
+                $requires = array_merge($requires, $rootPackage->getDevRequires());
+            }
+            // requires the root package satisfies itself never get installed
+            $requires = array_diff_key($requires, $rootPackage->getProvides(), $rootPackage->getReplaces());
+
+            if (count(array_filter(array_keys($requires), static function (string $name): bool {
+                return !PlatformRepository::isPlatformPackage($name);
+            })) > 0) {
+                if ($input->getOption('locked')) {
+                    $this->getIO()->writeError('No locked packages found but composer.json has requirements. The lock file is likely outdated, run "composer update" to update it.');
+                } else {
+                    $this->getIO()->writeError('No installed packages found. Please run "composer install" before running "audit" or pass "--locked" to audit the lock file.');
+                }
  
                 return Auditor::STATUS_FAILED;
             }
@@ -70,6 +87,16 @@ EOT
             $this->getIO()->writeError('No packages - skipping audit.');
 
             return Auditor::STATUS_OK;
+        }
+
+        // filtered after the empty check so an empty result is not mistaken for a missing install
+        if ($input->getOption('direct')) {
+            $packages = $this->filterDirectPackages($composer, $input, $packages);
+            if (count($packages) === 0) {
+                $this->getIO()->writeError('No direct dependencies - skipping audit.');
+
+                return Auditor::STATUS_OK;
+            }
         }
 
         $auditor = new Auditor();
@@ -84,6 +111,9 @@ EOT
         }
 
         $policyConfig = $this->createPolicyConfig($composer->getConfig(), $input);
+        if (!$policyConfig->enabled) {
+            $this->getIO()->writeError('<warning>Dependency policies are disabled (via the "policy" config or COMPOSER_POLICY env var), so the audit does not check anything.</warning>');
+        }
         if ($abandoned !== null) {
             $policyConfig = $policyConfig->withAudit($abandoned);
         }
@@ -132,5 +162,23 @@ EOT
         }
 
         return $installedRepo->getPackages();
+    }
+
+    /**
+     * @param PackageInterface[] $packages
+     * @return list<PackageInterface>
+     */
+    private function filterDirectPackages(Composer $composer, InputInterface $input, array $packages): array
+    {
+        $rootPkg = $composer->getPackage();
+        $requires = $rootPkg->getRequires();
+        if (!$input->getOption('no-dev')) {
+            $requires = array_merge($requires, $rootPkg->getDevRequires());
+        }
+
+        // getNames() includes replaced/provided names so e.g. symfony/symfony counts when symfony/console is required
+        return array_values(array_filter($packages, static function (PackageInterface $package) use ($requires): bool {
+            return count(array_intersect_key($requires, array_flip($package->getNames()))) > 0;
+        }));
     }
 }

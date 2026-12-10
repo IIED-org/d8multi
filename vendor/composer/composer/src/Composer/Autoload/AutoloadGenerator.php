@@ -326,7 +326,7 @@ EOF;
         }
 
         foreach ($autoloads['classmap'] as $dir) {
-            $classMapGenerator->scanPaths($dir, $this->buildExclusionRegex($dir, $excluded));
+            $classMapGenerator->scanPaths($dir, $this->buildExclusionRegexWithVendorDir($dir, $excluded, $vendorPath));
         }
 
         if ($scanPsrPackages) {
@@ -349,24 +349,21 @@ EOF;
                             continue;
                         }
 
-                        // if the vendor dir is contained within a psr-0/psr-4 dir being scanned we exclude it
-                        if (str_contains($vendorPath, $dir.'/')) {
-                            $exclusionRegex = $this->buildExclusionRegex($dir, array_merge($excluded, [$vendorPath.'/']));
-                        } else {
-                            $exclusionRegex = $this->buildExclusionRegex($dir, $excluded);
-                        }
-
-                        $classMapGenerator->scanPaths($dir, $exclusionRegex, $group['type'], $namespace);
+                        $classMapGenerator->scanPaths($dir, $this->buildExclusionRegexWithVendorDir($dir, $excluded, $vendorPath), $group['type'], $namespace);
                     }
                 }
             }
         }
 
         $classMap = $classMapGenerator->getClassMap();
+        // added before the ambiguity checks so that the cached result is reused by dump-autoload --strict-ambiguous
+        $classMap->addClass('Composer\InstalledVersions', $vendorPath . '/composer/InstalledVersions.php');
         if ($strictAmbiguous) {
             $ambiguousClasses = $classMap->getAmbiguousClasses(false);
+            $ambiguousFolders = $classMap->getAmbiguousFolders(false);
         } else {
             $ambiguousClasses = $classMap->getAmbiguousClasses();
+            $ambiguousFolders = $classMap->getAmbiguousFolders();
         }
         foreach ($ambiguousClasses as $className => $ambiguousPaths) {
             if (count($ambiguousPaths) > 1) {
@@ -381,7 +378,13 @@ EOF;
                 );
             }
         }
-        if (\count($ambiguousClasses) > 0) {
+        foreach ($ambiguousFolders as $ambiguousPaths) {
+            $this->io->writeError(
+                '<warning>Warning: Ambiguous path casing, "'. implode('", "', $ambiguousPaths) .'" only differ in casing'.
+                ' and merge into one on case-insensitive filesystems (e.g. Windows and macOS), which breaks autoloading there.</warning>'
+            );
+        }
+        if (\count($ambiguousClasses) > 0 || \count($ambiguousFolders) > 0) {
             $this->io->writeError('<info>To resolve ambiguity in classes not under your control you can ignore them by path using <href='.OutputFormatter::escape('https://getcomposer.org/doc/04-schema.md#exclude-files-from-classmaps').'>exclude-from-classmap</>');
         }
 
@@ -391,7 +394,6 @@ EOF;
             $this->io->writeError("<warning>$msg</warning>");
         }
 
-        $classMap->addClass('Composer\InstalledVersions', $vendorPath . '/composer/InstalledVersions.php');
         $classMap->sort();
 
         $classmapFile = <<<EOF
@@ -479,6 +481,25 @@ EOF;
         }
 
         return $classMap;
+    }
+
+    /**
+     * Same as buildExclusionRegex, but also excludes the vendor dir if $dir contains it
+     *
+     * @param array<string> $excluded
+     * @return non-empty-string|null
+     */
+    private function buildExclusionRegexWithVendorDir(string $dir, array $excluded, ?string $vendorPath): ?string
+    {
+        if (null !== $vendorPath) {
+            $fs = new Filesystem();
+            $resolvedDir = $fs->normalizePath($fs->isAbsolutePath($dir) ? $dir : realpath(Platform::getCwd()).'/'.$dir);
+            if (str_starts_with($vendorPath, $resolvedDir.'/')) {
+                $excluded[] = preg_quote($vendorPath.'/');
+            }
+        }
+
+        return $this->buildExclusionRegex($dir, $excluded);
     }
 
     /**
@@ -653,12 +674,17 @@ EOF;
                 $excluded = $autoloads['exclude-from-classmap'];
             }
 
+            $vendorPath = null;
+            if (null !== $vendorDir && false !== ($realVendorDir = realpath($vendorDir))) {
+                $vendorPath = (new Filesystem())->normalizePath($realVendorDir);
+            }
+
             $classMapGenerator = new ClassMapGenerator(['php', 'inc', 'hh']);
             $classMapGenerator->avoidDuplicateScans();
 
             foreach ($autoloads['classmap'] as $dir) {
                 try {
-                    $classMapGenerator->scanPaths($dir, $this->buildExclusionRegex($dir, $excluded));
+                    $classMapGenerator->scanPaths($dir, $this->buildExclusionRegexWithVendorDir($dir, $excluded, $vendorPath));
                 } catch (\RuntimeException $e) {
                     $this->io->writeError('<warning>'.$e->getMessage().'</warning>');
                 }
@@ -1186,15 +1212,19 @@ HEADER;
 
         $filesystem = new Filesystem();
 
-        $vendorPathCode = ' => ' . $filesystem->findShortestPathCode(realpath($targetDir), $vendorPath, true, true) . " . '/";
+        $vendorDirCode = ' => ' . $filesystem->findShortestPathCode(realpath($targetDir), $vendorPath, true, true);
+        $vendorPathCode = $vendorDirCode . " . '/";
         $vendorPharPathCode = ' => \'phar://\' . ' . $filesystem->findShortestPathCode(realpath($targetDir), $vendorPath, true, true) . " . '/";
         $appBaseDirCode = ' => ' . $filesystem->findShortestPathCode(realpath($targetDir), $basePath, true, true) . " . '/";
         $appBaseDirPharCode = ' => \'phar://\' . ' . $filesystem->findShortestPathCode(realpath($targetDir), $basePath, true, true) . " . '/";
 
-        $absoluteVendorPathCode = ' => ' . substr(var_export(rtrim($vendorDir, '\\/') . '/', true), 0, -1);
-        $absoluteVendorPharPathCode = ' => ' . substr(var_export(rtrim('phar://' . $vendorDir, '\\/') . '/', true), 0, -1);
-        $absoluteAppBaseDirCode = ' => ' . substr(var_export(rtrim($baseDir, '\\/') . '/', true), 0, -1);
-        $absoluteAppBaseDirPharCode = ' => ' . substr(var_export(rtrim('phar://' . $baseDir, '\\/') . '/', true), 0, -1);
+        // paths are built as $vendorDir . '/path' (or $vendorDir . '' for the vendor dir itself), so match them as such,
+        // without trimming: $vendorDir and $baseDir end with a separator when they are a filesystem root like W:\
+        $absoluteVendorDirCode = ' => ' . var_export($vendorDir, true);
+        $absoluteVendorPathCode = ' => ' . substr(var_export($vendorDir . '/', true), 0, -1);
+        $absoluteVendorPharPathCode = ' => ' . substr(var_export('phar://' . $vendorDir . '/', true), 0, -1);
+        $absoluteAppBaseDirCode = ' => ' . substr(var_export($baseDir . '/', true), 0, -1);
+        $absoluteAppBaseDirPharCode = ' => ' . substr(var_export('phar://' . $baseDir . '/', true), 0, -1);
 
         $initializer = '';
         $prefix = "\0Composer\Autoload\ClassLoader\0";
@@ -1216,6 +1246,7 @@ HEADER;
             $value = strtr(
                 var_export($value, true),
                 [
+                    $absoluteVendorDirCode => $vendorDirCode,
                     $absoluteVendorPathCode => $vendorPathCode,
                     $absoluteVendorPharPathCode => $vendorPharPathCode,
                     $absoluteAppBaseDirCode => $appBaseDirCode,

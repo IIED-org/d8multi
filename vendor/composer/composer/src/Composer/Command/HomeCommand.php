@@ -13,6 +13,7 @@
 namespace Composer\Command;
 
 use Composer\Package\CompletePackageInterface;
+use Composer\Pcre\Preg;
 use Composer\Repository\RepositoryInterface;
 use Composer\Repository\RootPackageRepository;
 use Composer\Repository\RepositoryFactory;
@@ -52,7 +53,7 @@ homepage in your default browser.
 To open the homepage by default, use -H or --homepage.
 To show instead of open the repository or homepage URL, use -s or --show.
 
-Read more at https://getcomposer.org/doc/03-cli.md#browse-home
+Read more at https://getcomposer.org/doc/03-cli.md#browse--home
 EOT
             );
     }
@@ -104,7 +105,8 @@ EOT
             $url = $package->getHomepage();
         }
 
-        if (!$url || !filter_var($url, FILTER_VALIDATE_URL)) {
+        // only web URLs are handed to the system, as it may execute other kinds
+        if (!$url || !filter_var($url, FILTER_VALIDATE_URL) || !Preg::isMatch('{^https?://}i', $url)) {
             return false;
         }
 

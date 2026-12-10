@@ -13,6 +13,7 @@
 namespace Composer\Downloader;
 
 use Composer\Util\Platform;
+use Composer\Util\Url;
 use React\Promise\PromiseInterface;
 use Composer\Package\PackageInterface;
 use Composer\Pcre\Preg;
@@ -36,6 +37,8 @@ class FossilDownloader extends VcsDownloader
      */
     protected function doInstall(PackageInterface $package, string $path, string $url): PromiseInterface
     {
+        $this->assertValidReference($package->getSourceReference());
+
         // Ensure we are allowed to use this URL by config
         $this->config->prohibitUrlByConfig($url, $this->io);
 
@@ -55,6 +58,8 @@ class FossilDownloader extends VcsDownloader
      */
     protected function doUpdate(PackageInterface $initial, PackageInterface $target, string $path, string $url): PromiseInterface
     {
+        $this->assertValidReference($target->getSourceReference());
+
         // Ensure we are allowed to use this URL by config
         $this->config->prohibitUrlByConfig($url, $this->io);
 
@@ -92,6 +97,9 @@ class FossilDownloader extends VcsDownloader
      */
     protected function getCommitLogs(string $fromReference, string $toReference, string $path): string
     {
+        $this->assertValidReference($fromReference);
+        $this->assertValidReference($toReference);
+
         $this->execute(['fossil', 'timeline', '-t', 'ci', '-W', '0', '-n', '0', 'before', $toReference], Platform::realpath($path), $output);
 
         $log = '';
@@ -114,7 +122,7 @@ class FossilDownloader extends VcsDownloader
     private function execute(array $command, ?string $cwd = null, ?string &$output = null): void
     {
         if (0 !== $this->process->execute($command, $output, $cwd)) {
-            throw new RuntimeException('Failed to execute ' . implode(' ', $command) . "\n\n" . $this->process->getErrorOutput());
+            throw new RuntimeException(Url::sanitize('Failed to execute ' . implode(' ', $command) . "\n\n" . $this->process->getErrorOutput()));
         }
     }
 
