@@ -5,12 +5,16 @@ namespace Drupal\Tests\autologout\FunctionalJavascript;
 use Drupal\Core\Config\ConfigFactory;
 use Drupal\Core\Url;
 use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Test that checks if cyclic ajax request do not prevent logout.
  *
  * @group Autologout
  */
+#[Group('Autologout')]
+#[RunTestsInSeparateProcesses]
 class CyclicAjaxTest extends WebDriverTestBase {
 
   /**

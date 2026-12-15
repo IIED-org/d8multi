@@ -1,0 +1,4 @@
+services:
+  # Hooks (for Drupal 10):
+  Drupal\entity_embed_ckeditor_test\Hook\EntityEmbedCkeditorTestHooks:
+    autowire: true

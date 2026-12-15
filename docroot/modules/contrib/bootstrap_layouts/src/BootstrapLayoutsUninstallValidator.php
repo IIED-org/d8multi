@@ -6,7 +6,7 @@ use Drupal\Core\Extension\ModuleUninstallValidatorInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 
 /**
- * Class BootstrapLayoutsUninstallValidator
+ * Prevents uninstalling the module while a stored layout uses it.
  */
 class BootstrapLayoutsUninstallValidator implements ModuleUninstallValidatorInterface {
 

@@ -4,6 +4,8 @@ namespace Drupal\Tests\autologout\Functional;
 
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Tests\BrowserTestBase;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the autologout's features.
@@ -12,6 +14,8 @@ use Drupal\Tests\BrowserTestBase;
  *
  * @group Autologout
  */
+#[Group('Autologout')]
+#[RunTestsInSeparateProcesses]
 class AutologoutTest extends BrowserTestBase {
 
   use StringTranslationTrait;
@@ -121,7 +125,7 @@ class AutologoutTest extends BrowserTestBase {
    */
   public function testAutologoutDefaultTimeout() {
     // Check that the user can access the page after login.
-    $this->drupalGet('node');
+    $this->drupalGet('user');
     $this->assertSession()->statusCodeEquals(200);
     self::assertTrue($this->drupalUserIsLoggedIn($this->privilegedUser));
 
@@ -129,7 +133,7 @@ class AutologoutTest extends BrowserTestBase {
     sleep(15);
 
     // Check we are now logged out.
-    $this->drupalGet('node');
+    $this->drupalGet('user');
     $this->assertSession()->statusCodeEquals(200);
     self::assertFalse($this->drupalUserIsLoggedIn($this->privilegedUser));
   }
@@ -139,7 +143,7 @@ class AutologoutTest extends BrowserTestBase {
    */
   public function testAutologoutAlternateLogoutMethod() {
     // Visit a page to get URLs with CSRF tokens from drupalSettings.
-    $this->drupalGet('node');
+    $this->drupalGet('user');
     $this->assertSession()->statusCodeEquals(200);
     $settings = $this->getDrupalSettings();
 
@@ -153,10 +157,44 @@ class AutologoutTest extends BrowserTestBase {
       $this->t('You have been logged out due to inactivity.')
     );
 
-    // Check further logout requests result in access denied.
-    // Note: User is logged out so should get 403.
+    // A second request after the session has ended, as from another tab or
+    // after an identity provider ended the session, still reaches the logout
+    // redirect page instead of an access denied page.
     $this->drupalGet($altLogoutParts['path'], ['query' => $altLogoutParts['query']]);
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->addressEquals('user/login');
+    $this->assertSession()->pageTextContains(
+      $this->t('You have been logged out due to inactivity.')
+    );
+  }
+
+  /**
+   * Tests the alternate logout method requires a CSRF token when logged in.
+   */
+  public function testAutologoutAlternateLogoutMethodCsrf(): void {
+    $this->drupalGet('autologout_alt_logout', ['query' => ['token' => 'invalid']]);
     $this->assertSession()->statusCodeEquals(403);
+
+    // The user is still logged in.
+    $this->drupalGet('user/' . $this->privilegedUser->id() . '/edit');
+    $this->assertSession()->statusCodeEquals(200);
+  }
+
+  /**
+   * Tests anonymous users are sent to the configured logout redirect URL.
+   */
+  public function testAutologoutAlternateLogoutMethodAnonymous(): void {
+    $this->drupalLogout();
+    $this->configFactory->getEditable('autologout.settings')
+      ->set('redirect_url', '/user/password')
+      ->save();
+
+    $this->drupalGet('autologout_alt_logout');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->addressEquals('user/password');
+    $this->assertSession()->pageTextContains(
+      $this->t('You have been logged out due to inactivity.')
+    );
   }
 
   /**
@@ -164,7 +202,7 @@ class AutologoutTest extends BrowserTestBase {
    */
   public function testAutologoutNoLogoutInsideTimeout() {
     // Check that the user can access the page after login.
-    $this->drupalGet('node');
+    $this->drupalGet('user');
     $this->assertSession()->statusCodeEquals(200);
     self::assertTrue($this->drupalUserIsLoggedIn($this->privilegedUser));
 
@@ -172,7 +210,7 @@ class AutologoutTest extends BrowserTestBase {
     sleep(5);
 
     // Check we are still logged in.
-    $this->drupalGet('node');
+    $this->drupalGet('user');
     $this->assertSession()->statusCodeEquals(200);
     self::assertTrue($this->drupalUserIsLoggedIn($this->privilegedUser));
   }
@@ -217,7 +255,7 @@ class AutologoutTest extends BrowserTestBase {
     );
 
     // Check that the user can access the page after login.
-    $this->drupalGet('node');
+    $this->drupalGet('user');
     $this->assertSession()->statusCodeEquals(200);
     self::assertTrue($this->drupalUserIsLoggedIn($this->privilegedUser));
 
@@ -225,7 +263,42 @@ class AutologoutTest extends BrowserTestBase {
     sleep(15);
 
     // Check we are still logged in.
-    $this->drupalGet('node');
+    $this->drupalGet('user');
+    $this->assertSession()->statusCodeEquals(200);
+    self::assertTrue($this->drupalUserIsLoggedIn($this->privilegedUser));
+  }
+
+  /**
+   * Tests a role timeout of 0 with the highest role timeout setting.
+   *
+   * A timeout of 0 means the role is never logged out, so it must win over
+   * the timeout of the user's other roles.
+   */
+  public function testNoAutologoutWithZeroRoleTimeoutAndMax(): void {
+    $this->configFactory->getEditable('autologout.settings')
+      ->set('role_logout', TRUE)
+      ->set('role_logout_max', TRUE)
+      ->save();
+    $this->configFactory->getEditable('autologout.role.authenticated')
+      ->set('enabled', TRUE)
+      ->set('timeout', 10)
+      ->save();
+    $roles = $this->privilegedUser->getRoles(TRUE);
+    $this->configFactory->getEditable('autologout.role.' . reset($roles))
+      ->set('enabled', TRUE)
+      ->set('timeout', 0)
+      ->save();
+
+    // Check that the user can access the page after login.
+    $this->drupalGet('user');
+    $this->assertSession()->statusCodeEquals(200);
+    self::assertTrue($this->drupalUserIsLoggedIn($this->privilegedUser));
+
+    // Wait for the authenticated role timeout period to elapse.
+    sleep(15);
+
+    // Check we are still logged in.
+    $this->drupalGet('user');
     $this->assertSession()->statusCodeEquals(200);
     self::assertTrue($this->drupalUserIsLoggedIn($this->privilegedUser));
   }
@@ -271,7 +344,7 @@ class AutologoutTest extends BrowserTestBase {
     sleep(20);
 
     // Check if we are still logged in.
-    $this->drupalGet('node');
+    $this->drupalGet('user');
     $this->assertSession()->statusCodeEquals(200);
     self::assertTrue($this->drupalUserIsLoggedIn($this->privilegedUser));
   }
@@ -324,7 +397,7 @@ class AutologoutTest extends BrowserTestBase {
    */
   public function testAutologoutNoDialog(): void {
     // Visit the page and check that user is logged in.
-    $this->drupalGet('node');
+    $this->drupalGet('user');
     $this->assertSession()->statusCodeEquals(200);
     self::assertTrue($this->drupalUserIsLoggedIn($this->privilegedUser));
 
@@ -335,7 +408,7 @@ class AutologoutTest extends BrowserTestBase {
     // Update the no dialog variable and reload the page.
     $autologoutSettings = $this->configFactory->getEditable('autologout.settings');
     $autologoutSettings->set('no_dialog', TRUE)->save();
-    $this->drupalGet('node');
+    $this->drupalGet('user');
 
     // Test that the JS no dialog variable is updated.
     $jsSettings = $this->getDrupalSettings();
@@ -345,7 +418,7 @@ class AutologoutTest extends BrowserTestBase {
     sleep(15);
 
     // Verify user is logged out.
-    $this->drupalGet('node');
+    $this->drupalGet('user');
     self::assertFalse($this->drupalUserIsLoggedIn($this->privilegedUser));
     $this->assertSession()->pageTextContains(
       $this->t('You have been logged out due to inactivity.')
@@ -361,8 +434,8 @@ class AutologoutTest extends BrowserTestBase {
     // Place/enable the autologout warning block.
     $this->drupalPlaceBlock('autologout_warning_block');
 
-    // Visit front page and check the correct message is displayed.
-    $this->drupalGet('/node');
+    // Visit a page and check the correct message is displayed.
+    $this->drupalGet('user');
 
     $this->assertSession()->pageTextContains(
       $this->t('You will be logged out in 10 sec if this page is not refreshed before then.')
@@ -393,6 +466,21 @@ class AutologoutTest extends BrowserTestBase {
       $this->t('Autologout does not apply on the current page, you will be kept logged in whilst this page remains open.')
     );
 
+    // Disable autologout globally; the block renders nothing.
+    $this->configFactory->getEditable('autologout.settings')
+      ->set('enabled', FALSE)
+      ->save();
+    $this->drupalGet('user');
+    $this->assertSession()->pageTextNotContains('You will be logged out in');
+
+    // Re-enable it; the block is shown again without a cache rebuild.
+    $this->configFactory->getEditable('autologout.settings')
+      ->set('enabled', TRUE)
+      ->save();
+    $this->drupalGet('user');
+    $this->assertSession()->pageTextContains(
+      $this->t('You will be logged out in 10 sec if this page is not refreshed before then.')
+    );
   }
 
 }

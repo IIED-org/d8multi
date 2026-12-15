@@ -3,12 +3,22 @@
 /**
  * @file
  * Contains support code for testing Embed.
+ *
+ * These functions only run on Drupal core before 11.1: later versions call
+ * the hook classes in src/Hook directly.
+ *
+ * @todo Remove this file once the module requires Drupal 11.1.
  */
 
+declare(strict_types=1);
+
+use Drupal\Core\Hook\Attribute\LegacyHook;
+use Drupal\embed_test\Hook\EmbedTestHooks;
+
 /**
- * Implements hook_ENTITY_TYPE_view_alter().
+ * Implements hook_ENTITY_TYPE_view_alter() for node.
  */
-function embed_test_node_view_alter(array &$build) {
-  // @see \Drupal\Tests\embed\Functional\EmbedPreviewTest::testPreview
-  $build['#attached']['library'][] = 'core/jquery';
+#[LegacyHook]
+function embed_test_node_view_alter(array &$build): void {
+  \Drupal::service(EmbedTestHooks::class)->nodeViewAlter($build);
 }

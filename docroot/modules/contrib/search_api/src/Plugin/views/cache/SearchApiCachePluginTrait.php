@@ -7,6 +7,8 @@ use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Cache\Context\CacheContextsManager;
+use Drupal\Core\Cache\VariationCache;
+use Drupal\Core\Cache\VariationCacheInterface;
 use Drupal\search_api\Plugin\views\query\SearchApiQuery;
 use Drupal\search_api\SearchApiException;
 use Drupal\search_api\Utility\QueryHelperInterface;
@@ -67,7 +69,7 @@ trait SearchApiCachePluginTrait {
    *   The cache contexts manager.
    */
   public function getCacheContextsManager() {
-    return $this->cacheContextsManager ?: \Drupal::service('cache_contexts_manager');
+    return $this->cacheContextsManager ?: \Drupal::getContainer()->get('cache_contexts_manager');
   }
 
   /**
@@ -90,7 +92,7 @@ trait SearchApiCachePluginTrait {
    *   The query helper.
    */
   public function getQueryHelper() {
-    return $this->queryHelper ?: \Drupal::service('search_api.query_helper');
+    return $this->queryHelper ?: \Drupal::getContainer()->get('search_api.query_helper');
   }
 
   /**
@@ -119,7 +121,7 @@ trait SearchApiCachePluginTrait {
     $query = $this->getQuery();
 
     // Get the max-age value according to the configuration of the view.
-    $expire = $this->cacheSetMaxAge($type);
+    $max_age = $this->cacheSetMaxAge($type);
     // Get the max-age value of the executed query. A 3rd party module might
     // have set a different value on the query, especially in case of an error.
     // Search API advises backend implementations to set a max-age of "0" on
@@ -135,26 +137,34 @@ trait SearchApiCachePluginTrait {
       // caching (max-age is "0") as well.
       // In case that Cache::PERMANENT is configured for the view, any runtime
       // value set on the query has precedence.
-      if ($expire === Cache::PERMANENT || $query_max_age < $expire) {
-        $expire = $query_max_age;
+      if ($max_age === Cache::PERMANENT || $query_max_age < $max_age) {
+        $max_age = $query_max_age;
       }
     }
 
-    if ($expire === 0) {
+    if ($max_age === 0) {
       // Don't cache the results.
       return;
     }
 
-    if ($expire !== Cache::PERMANENT) {
-      $expire += (int) $view->getRequest()->server->get('REQUEST_TIME');
-    }
-    $tags = Cache::mergeTags($this->getCacheTags(), $query->getCacheTags());
+    // Vary the cached results by the cache contexts of the query, too. These
+    // are only known once the search has run, for example the cache contexts
+    // of the item access checks, so they are stored as a cache redirect. The
+    // contexts of the display are already part of the results key.
+    $display_cache_contexts = $this->displayHandler?->getCacheMetadata()?->getCacheContexts() ?: [];
+    $cacheability = (new CacheableMetadata())
+      ->setCacheContexts(array_values(array_diff($query->getCacheContexts(), $display_cache_contexts)))
+      ->setCacheTags(Cache::mergeTags($this->getCacheTags(), $query->getCacheTags()))
+      ->setCacheMaxAge($max_age);
 
     // Unset the search_api_view query options to avoid serializing the full
     // ViewExecutable object in the cache. Keep the previous values so we can
     // restore them afterwards. (In 99% of cases both values will just be
     // $this->view but better to be extra-careful.)
     $search_api_query = $query->getSearchApiQuery();
+    if (!$search_api_query || $query->shouldAbort()) {
+      return;
+    }
     $view_in_query = $search_api_query->setOption('search_api_view', NULL);
     $view_in_query_original = $search_api_query->getOriginalQuery()->setOption('search_api_view', NULL);
 
@@ -169,8 +179,8 @@ trait SearchApiCachePluginTrait {
         'current_page' => $view->getCurrentPage(),
         'search_api results' => $result_set,
       ];
-      $this->getCacheBackend()
-        ->set($this->generateResultsKey(), $data, $expire, $tags);
+      $this->getVariationCache()
+        ->set([$this->generateResultsKey()], $data, $cacheability, new CacheableMetadata());
     }
     finally {
       // We reset the search_api_view query options to their original values.
@@ -189,7 +199,8 @@ trait SearchApiCachePluginTrait {
 
     // Values to set: $view->result, $view->total_rows, $view->execute_time,
     // $view->current_page.
-    $cache = $this->getCacheBackend()->get($this->generateResultsKey());
+    $cache = $this->getVariationCache()
+      ->get([$this->generateResultsKey()], new CacheableMetadata());
     if (!empty($cache->data['search_api results'])) {
       $view = $this->getView();
       $view->result = $cache->data['result'];
@@ -222,7 +233,10 @@ trait SearchApiCachePluginTrait {
    */
   public function generateResultsKey() {
     if (!isset($this->resultsKey)) {
-      $this->getQuery()->getSearchApiQuery()?->preExecute();
+      $search_api_query = $this->getQuery()->getSearchApiQuery();
+      if ($search_api_query && !$this->getQuery()->shouldAbort()) {
+        $search_api_query->preExecute();
+      }
 
       $view = $this->getView();
       $build_info = $view->build_info;
@@ -250,6 +264,20 @@ trait SearchApiCachePluginTrait {
     }
 
     return $this->resultsKey;
+  }
+
+  /**
+   * Retrieves a variation cache wrapping the results cache backend.
+   *
+   * @return \Drupal\Core\Cache\VariationCacheInterface
+   *   The variation cache.
+   */
+  protected function getVariationCache(): VariationCacheInterface {
+    return new VariationCache(
+      \Drupal::requestStack(),
+      $this->getCacheBackend(),
+      $this->getCacheContextsManager(),
+    );
   }
 
   /**

@@ -33,6 +33,21 @@ variables:
   OPT_IN_TEST_PREVIOUS_MINOR: 1
   OPT_IN_TEST_NEXT_MINOR: 1
   OPT_IN_TEST_NEXT_MAJOR: 1
+  # No release of drupal/js_cookie, which composer.json still requires, allows
+  # Drupal 12 yet. Remove this once js_cookie #3599375 is released.
+  _LENIENT_ALLOW_LIST: js_cookie
+  # Drupal 11.5 and later read deprecation ignore patterns from the file this
+  # names, which defaults to core's. GitLab Templates appends core's patterns
+  # to the project's .deprecation-ignore.txt, but only points older cores at it.
+  DRUPAL_DEPRECATION_FILTER_CONFIG: '{"projectIgnoreFile":"$CI_PROJECT_DIR/.deprecation-ignore.txt"}'
   # Convenient, and we have no secrets.
   _SHOW_ENVIRONMENT_VARIABLES: 1
   _CSPELL_IGNORE_PATHS: '"README.md"'
+
+# The previous-major jobs default to $CORE_PREVIOUS_PHP_MIN (8.1), whose
+# Debian bullseye images can no longer install packages. Drupal 10 supports
+# PHP 8.3, so test it on that. The phpstan and phpunit (previous major) jobs
+# inherit this version.
+composer (previous major):
+  variables:
+    PHP_VERSION: '8.3'

@@ -4,13 +4,13 @@ status: true
 dependencies:
   module:
     - media
-    - text
+    - text_with_summary
 id: media.field_description
 field_name: field_description
 entity_type: media
 type: text_with_summary
 settings: {  }
-module: text
+module: text_with_summary
 locked: false
 cardinality: 1
 translatable: true

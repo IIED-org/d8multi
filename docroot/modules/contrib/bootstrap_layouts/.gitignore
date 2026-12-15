@@ -116,3 +116,16 @@ $RECYCLE.BIN/
 
 # Windows shortcuts
 *.lnk
+
+# webship-js (Playwright + Cucumber) dependencies and run artifacts. No
+# JavaScript lockfile is committed: installs resolve from package.json.
+node_modules/
+.yarn/
+yarn.lock
+package-lock.json
+tests/reports/
+tests/screenshots/
+tests/videos/
+
+# gitlab-ci-local run state.
+.gitlab-ci-local/

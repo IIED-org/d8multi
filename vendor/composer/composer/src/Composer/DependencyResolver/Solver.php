@@ -17,7 +17,6 @@ use Composer\Filter\PlatformRequirementFilter\PlatformRequirementFilterFactory;
 use Composer\Filter\PlatformRequirementFilter\PlatformRequirementFilterInterface;
 use Composer\IO\IOInterface;
 use Composer\Package\BasePackage;
-use Composer\Semver\Constraint\Constraint;
 
 /**
  * @author Nils Adermann <naderman@naderman.de>
@@ -186,8 +185,8 @@ class Solver
     protected function checkForFilterListRemovedLockedPackages(Request $request): void
     {
         foreach ($request->getLockedPackages() as $package) {
-            $constraint = new Constraint(Constraint::STR_OP_EQ, $package->getVersion());
-            if (!$this->pool->isFilterListRemovedPackageVersion($package->getName(), $constraint)) {
+            $reason = $this->pool->getPolicyRemovalReason($package->getName(), $package->getVersion());
+            if ($reason === null || $reason->getType() !== PolicyRemovalReason::FILTER_LIST) {
                 continue;
             }
 
@@ -623,6 +622,7 @@ class Solver
             // handle root require/fixed package rules
             if ($level < $systemLevel) {
                 $iterator = $this->rules->getIteratorFor(RuleSet::TYPE_REQUEST);
+                $backjumped = false;
                 foreach ($iterator as $rule) {
                     if ($rule->isEnabled()) {
                         $decisionQueue = [];
@@ -659,6 +659,7 @@ class Solver
                                 return;
                             }
                             if ($level <= $oLevel) {
+                                $backjumped = true;
                                 break;
                             }
                         }
@@ -667,9 +668,8 @@ class Solver
 
                 $systemLevel = $level + 1;
 
-                // root requires/fixed packages left
-                $iterator->next();
-                if ($iterator->valid()) {
+                // the backjump may have undone earlier root decisions, so go over all of them again
+                if ($backjumped) {
                     continue;
                 }
             }
@@ -695,12 +695,11 @@ class Solver
                 }
 
                 $rule = $this->rules->ruleById[$i];
-                $literals = $rule->getLiterals();
-
                 if ($rule->isDisabled()) {
                     continue;
                 }
 
+                $literals = $rule->getLiterals();
                 $decisionQueue = [];
 
                 // make sure that
@@ -733,6 +732,11 @@ class Solver
 
                 if (0 === $level) {
                     return;
+                }
+
+                // backjumped below the root requirements, redo those first
+                if ($level < $systemLevel) {
+                    break;
                 }
 
                 // something changed, so look at all rules again

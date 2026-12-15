@@ -8,6 +8,8 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\autologout\Form\AutologoutSettingsForm;
 use Drupal\user\RoleInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the settings form.
@@ -16,6 +18,8 @@ use Drupal\user\RoleInterface;
  *
  * @group Autologout
  */
+#[Group('Autologout')]
+#[RunTestsInSeparateProcesses]
 class SettingsFormTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -74,7 +78,6 @@ class SettingsFormTest extends KernelTestBase {
     parent::setUp();
     $this->installEntitySchema('user');
     $this->installSchema('user', ['users_data']);
-    $this->installSchema('system', ['sequences']);
     $this->installConfig('autologout');
 
     $this->configFactory = $this->container->get('config.factory');
@@ -131,7 +134,7 @@ class SettingsFormTest extends KernelTestBase {
     $form_errors = $form_state->getErrors();
     $this->assertCount(1, $form_errors);
     $this->assertSame(
-      'The timeout must be an integer greater than or equal to 60 and less then or equal to <em class="placeholder">2000</em>.',
+      'The timeout must be an integer greater than or equal to 60 and less than or equal to <em class="placeholder">2000</em>.',
       (string) $form_errors['timeout']);
 
     // Test that it's impossible to set max_timeout to greater than 2147483.
@@ -175,7 +178,7 @@ class SettingsFormTest extends KernelTestBase {
     $form_errors = $form_state->getErrors();
     $this->assertCount(1, $form_errors);
     $this->assertEquals(
-      $this->t('%role role timeout must be an integer greater than 60, less then <em class="placeholder">2000</em> or 0 to disable autologout for that role.',
+      $this->t('%role role timeout must be an integer greater than 60, less than <em class="placeholder">2000</em> or 0 to disable autologout for that role.',
         ['%role' => key($roles)]
       ),
       $form_errors['table][' . key($roles) . '][timeout']);
@@ -301,6 +304,61 @@ class SettingsFormTest extends KernelTestBase {
     $user_settings->set('autologout', $uid, 'timeout', 300);
     $user_settings->set('autologout', $uid, 'enabled', TRUE);
     $this->assertAutotimeout($uid, 300, 'User timeout uses personal timeout.');
+  }
+
+  /**
+   * Tests that a timeout of 0 is returned as the integer 0.
+   *
+   * The autologout_prevent hook compares the timeout strictly against 0, so a
+   * string "0" or a 0 ignored by the highest role timeout setting would log
+   * out a user who should never be logged out.
+   */
+  public function testZeroTimeoutIsNeverLoggedOut(): void {
+    $manager = $this->container->get('autologout.manager');
+    $settings = $this->configFactory->getEditable('autologout.settings');
+    $settings->set('timeout', 100)
+      ->set('role_logout', TRUE)
+      ->set('role_logout_max', TRUE)
+      ->save();
+
+    $other_role = $this->createRole([]);
+    $this->configFactory->getEditable('autologout.role.' . $other_role)
+      ->set('enabled', TRUE)
+      ->set('timeout', 300)
+      ->save();
+    $role = $this->createRole([]);
+    $this->configFactory->getEditable('autologout.role.' . $role)
+      ->set('enabled', TRUE)
+      ->set('timeout', 0)
+      ->save();
+    $account = $this->createUser([]);
+    $account->addRole($other_role);
+    $account->addRole($role);
+    $account->save();
+    $uid = $account->id();
+
+    // A role timeout of 0 is the highest timeout, so it wins.
+    self::assertSame(0, $manager->getUserTimeout($uid));
+
+    // The lowest timeout is 0 as well.
+    $settings->set('role_logout_max', FALSE)->save();
+    self::assertSame(0, $manager->getUserTimeout($uid));
+
+    // Without a role timeout of 0, the highest timeout is used.
+    $settings->set('role_logout_max', TRUE)->save();
+    $this->configFactory->getEditable('autologout.role.' . $role)
+      ->set('timeout', 200)
+      ->save();
+    self::assertSame(300, $manager->getUserTimeout($uid));
+
+    // A personal timeout of 0 is read back from user data as a string.
+    $this->userData->set('autologout', $uid, 'timeout', 0);
+    self::assertSame(0, $manager->getUserTimeout($uid));
+
+    // The default timeout is an integer too.
+    $this->userData->delete('autologout', $uid, 'timeout');
+    $settings->set('role_logout', FALSE)->save();
+    self::assertSame(100, $manager->getUserTimeout($uid));
   }
 
   /**

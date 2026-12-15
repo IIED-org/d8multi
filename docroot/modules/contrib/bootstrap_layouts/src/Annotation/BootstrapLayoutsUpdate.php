@@ -26,4 +26,3 @@ class BootstrapLayoutsUpdate extends Plugin {
   public $schema;
 
 }
-

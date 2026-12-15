@@ -4,6 +4,7 @@ namespace Drupal\Tests\search_api\Functional;
 
 use Drupal\block\Entity\Block;
 use Drupal\Component\Render\FormattableMarkup;
+use Drupal\Component\Utility\DeprecationHelper;
 use Drupal\Component\Utility\Html;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
@@ -16,6 +17,7 @@ use Drupal\search_api\Entity\Index;
 use Drupal\search_api\Utility\Utility;
 use Drupal\search_api_test_views\EventListener;
 use Drupal\views\Entity\View;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -24,6 +26,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group search_api
  */
 #[RunTestsInSeparateProcesses]
+#[Group('search_api')]
 class ViewsTest extends SearchApiBrowserTestBase {
 
   use ExampleContentTrait;
@@ -35,7 +38,9 @@ class ViewsTest extends SearchApiBrowserTestBase {
    */
   protected static $modules = [
     'block',
+    'dynamic_page_cache',
     'language',
+    'page_cache',
     'search_api_test_views',
     'views_ui',
   ];
@@ -68,7 +73,7 @@ class ViewsTest extends SearchApiBrowserTestBase {
    *
    * @see views.view.search_api_test_view.yml
    */
-  public function testSearchView() {
+  public function testSearchView(): void {
     $this->checkResults([], array_keys($this->entities), 'Unfiltered search');
 
     $this->checkResults(
@@ -416,7 +421,7 @@ class ViewsTest extends SearchApiBrowserTestBase {
   /**
    * Tests a view with operations column.
    */
-  public function testViewWithOperations() {
+  public function testViewWithOperations(): void {
     $this->drupalGet('search-api-test-operations/', ['query' => []]);
 
     // Checking first and last item in result.
@@ -559,6 +564,8 @@ class ViewsTest extends SearchApiBrowserTestBase {
   protected function regressionTest3029582() {
     $yesterday = date('Y-m-d', strtotime('-1DAY'));
 
+    // phpcs:disable Drupal.Commenting.InlineComment.SpacingBefore
+
     // Should result in these filters:
     // [
     //   keywords = 'orange'
@@ -690,6 +697,8 @@ class ViewsTest extends SearchApiBrowserTestBase {
       'strawberry',
       'search-api-test-3029582',
     );
+
+    // phpcs:enable
   }
 
   /**
@@ -895,8 +904,16 @@ class ViewsTest extends SearchApiBrowserTestBase {
    *   (optional) A label for this search, to include in assert messages.
    * @param string $arguments
    *   (optional) A string to append to the search path.
+   * @param string $path
+   *   (optional) The path to the search page.
    */
-  protected function checkResults(array $query, ?array $expected_results = NULL, string $label = 'Search', string $arguments = '', string $path = 'search-api-test'): void {
+  protected function checkResults(
+    array $query,
+    ?array $expected_results = NULL,
+    string $label = 'Search',
+    string $arguments = '',
+    string $path = 'search-api-test',
+  ): void {
     $this->drupalGet($path . '/' . $arguments, ['query' => $query]);
 
     if (isset($expected_results)) {
@@ -923,7 +940,7 @@ class ViewsTest extends SearchApiBrowserTestBase {
   /**
    * Tests results are ordered correctly and react to exposed sorts.
    */
-  public function testViewSorts() {
+  public function testViewSorts(): void {
     // Check default ordering, first exposed sort in config is
     // search_api_relevance.
     $this->checkResultsOrder([], [1, 2, 3, 4, 5]);
@@ -962,7 +979,7 @@ class ViewsTest extends SearchApiBrowserTestBase {
   /**
    * Tests the Views admin UI and field handlers.
    */
-  public function testViewsAdmin() {
+  public function testViewsAdmin(): void {
     // Add a field from a related entity to the index to test whether it gets
     // displayed correctly.
     /** @var \Drupal\search_api\IndexInterface $index */
@@ -1397,7 +1414,14 @@ class ViewsTest extends SearchApiBrowserTestBase {
    */
   protected function submitPluginForm(array $edit) {
     $button_label = 'Apply';
-    $buttons = $this->xpath('//input[starts-with(@value, :label)]', [':label' => $button_label]);
+    $xpath = '//input[starts-with(@value, :label)]';
+    $xpath_args = [':label' => $button_label];
+    $buttons = DeprecationHelper::backwardsCompatibleCall(
+      \Drupal::VERSION,
+      '12.0.0',
+      fn () => $this->getNodeElementsByXpath($xpath, $xpath_args),
+      fn () => $this->xpath($xpath, $xpath_args),
+    );
     if ($buttons) {
       $button_label = $buttons[0]->getAttribute('value');
     }
@@ -1433,7 +1457,7 @@ class ViewsTest extends SearchApiBrowserTestBase {
    *
    * @see views.view.search_api_test_cache.yml
    */
-  public function testHighlighting() {
+  public function testHighlighting(): void {
     // Add the Highlight processor to the search index.
     $index = Index::load('database_search_index');
     $processor = \Drupal::getContainer()
@@ -1458,7 +1482,7 @@ class ViewsTest extends SearchApiBrowserTestBase {
   /**
    * Verifies that our row plugin is available without clearing cache.
    */
-  public function testCreatingIndexClearsRowPluginCache() {
+  public function testCreatingIndexClearsRowPluginCache(): void {
     $this->drupalLogin($this->drupalCreateUser([
       'administer search_api',
       'access administration pages',

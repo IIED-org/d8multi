@@ -15,7 +15,6 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Core\Session\SessionManagerInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
-use Drupal\user\UserData;
 use Drupal\user\UserDataInterface;
 use Drupal\user\UserInterface;
 use Psr\Log\LoggerInterface;
@@ -119,7 +118,7 @@ class AutologoutManager implements AutologoutManagerInterface {
    *   Logger service.
    * @param \Drupal\Core\Session\SessionManagerInterface $sessionManager
    *   The session.
-   * @param \Drupal\user\UserData $userData
+   * @param \Drupal\user\UserDataInterface $userData
    *   Data of the user.
    * @param \Drupal\Component\Datetime\TimeInterface $time
    *   The time service.
@@ -128,7 +127,7 @@ class AutologoutManager implements AutologoutManagerInterface {
    * @param \Symfony\Component\HttpFoundation\RequestStack $requestStack
    *   The request stack.
    */
-  public function __construct(ModuleHandlerInterface $module_handler, ConfigFactoryInterface $config_factory, MessengerInterface $messenger, AccountInterface $current_user, LoggerChannelFactoryInterface $logger, SessionManagerInterface $sessionManager, UserData $userData, TimeInterface $time, EntityTypeManagerInterface $entityTypeManager, RequestStack $requestStack) {
+  public function __construct(ModuleHandlerInterface $module_handler, ConfigFactoryInterface $config_factory, MessengerInterface $messenger, AccountInterface $current_user, LoggerChannelFactoryInterface $logger, SessionManagerInterface $sessionManager, UserDataInterface $userData, TimeInterface $time, EntityTypeManagerInterface $entityTypeManager, RequestStack $requestStack) {
     $this->moduleHandler = $module_handler;
     $this->autoLogoutSettings = $config_factory->get('autologout.settings');
     $this->configFactory = $config_factory;
@@ -286,8 +285,9 @@ class AutologoutManager implements AutologoutManagerInterface {
     $user_timeout = $this->userData->get('autologout', $user->id(), 'timeout');
 
     if (is_numeric($user_timeout)) {
-      // User timeout takes precedence.
-      return $user_timeout;
+      // User timeout takes precedence. User data is stored as a string, so
+      // cast it to keep a timeout of 0 comparable to the integer 0.
+      return (int) $user_timeout;
     }
 
     // Get role timeouts for user.
@@ -297,7 +297,7 @@ class AutologoutManager implements AutologoutManagerInterface {
       $timeouts = $this->getRoleTimeout();
       foreach ($user_roles as $rid => $role) {
         if (isset($timeouts[$role])) {
-          $output[$rid] = $timeouts[$role];
+          $output[$rid] = (int) $timeouts[$role];
         }
       }
 
@@ -305,7 +305,9 @@ class AutologoutManager implements AutologoutManagerInterface {
       if (!empty($output)) {
         // If one of the user's roles has a unique timeout, use this.
         if ($this->autoLogoutSettings->get('role_logout_max')) {
-          return max($output);
+          // A timeout of 0 means the role is never logged out, which makes it
+          // the highest timeout available.
+          return in_array(0, $output, TRUE) ? 0 : max($output);
         }
         else {
           return min($output);
@@ -314,7 +316,7 @@ class AutologoutManager implements AutologoutManagerInterface {
     }
 
     // If no user or role override exists, return the default timeout.
-    return $this->autoLogoutSettings->get('timeout');
+    return (int) $this->autoLogoutSettings->get('timeout');
   }
 
   /**

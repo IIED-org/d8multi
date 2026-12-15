@@ -3,6 +3,8 @@
 namespace Drupal\Tests\autologout\FunctionalJavascript;
 
 use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the popup configuration.
@@ -11,6 +13,8 @@ use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
  *
  * @group Autologout
  */
+#[Group('Autologout')]
+#[RunTestsInSeparateProcesses]
 class PopupConfigTest extends WebDriverTestBase {
 
   /**
@@ -67,7 +71,7 @@ class PopupConfigTest extends WebDriverTestBase {
     $message = 'Custom message';
     $yes_btn = 'Yes button';
     $no_btn = 'No button';
-    $popup_selector = 'div[aria-describedby=autologout-confirm]';
+    $popup_selector = 'div[aria-describedby="autologout-confirm"]';
 
     $this->moduleConfig->set('dialog_title', $title)
       ->set('message', $message)
@@ -93,8 +97,8 @@ class PopupConfigTest extends WebDriverTestBase {
    * Tests that disable buttons settings option works as expected.
    */
   public function testDisableButtons() {
-    $popup_selector = 'div[aria-describedby=autologout-confirm]';
-    $buttons_selector = 'div[aria-describedby=autologout-confirm] > div.ui-dialog-buttonpane';
+    $popup_selector = 'div[aria-describedby="autologout-confirm"]';
+    $buttons_selector = 'div[aria-describedby="autologout-confirm"] > div.ui-dialog-buttonpane';
 
     $this->drupalGet('user');
 

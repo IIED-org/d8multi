@@ -12,7 +12,7 @@ dependencies:
     - field.field.node.photo_story.field_pubdate
     - node.type.photo_story
   module:
-    - text
+    - text_with_summary
     - user
 id: node.photo_story.teaser
 targetEntityType: node

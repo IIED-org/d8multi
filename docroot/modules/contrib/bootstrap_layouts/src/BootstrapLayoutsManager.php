@@ -15,7 +15,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\Core\Messenger\MessengerInterface;
 
 /**
- * Class BootstrapLayoutsManager
+ * Manages the Bootstrap Layouts handler plugins and layout options.
  */
 class BootstrapLayoutsManager extends BootstrapLayoutsPluginManager {
 
@@ -118,7 +118,7 @@ class BootstrapLayoutsManager extends BootstrapLayoutsPluginManager {
         }
         // Otherwise attempt to retrieve the module human readable label.
         catch (\Exception $e) {
-          $label = $this->moduleHandler->getName($provider);
+          $label = \Drupal::service('extension.list.module')->getName($provider);
         }
         $definitions[$provider]['label'] = $label;
       }
@@ -215,7 +215,7 @@ class BootstrapLayoutsManager extends BootstrapLayoutsPluginManager {
       // Render the group labels and use them for optgroup values.
       $grouped = [];
       foreach ($classes as $group => $data) {
-        $group = (string) (isset($groups[$group]) ? $groups[$group] : $group);
+        $group = (string) ($groups[$group] ?? $group);
         $grouped[$group] = $data;
       }
       $classes = $grouped;
@@ -251,6 +251,7 @@ class BootstrapLayoutsManager extends BootstrapLayoutsPluginManager {
    * Retrieves all available handler instances.
    *
    * @return \Drupal\bootstrap_layouts\Plugin\BootstrapLayouts\BootstrapLayoutsHandlerInterface[]
+   *   The handler instances.
    */
   public function getHandlers() {
     $instances = [];

@@ -3,12 +3,16 @@
 namespace Drupal\Tests\entity_embed\Functional;
 
 use Drupal\Core\Form\FormState;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the entity reference field formatters provided by entity_embed.
  *
  * @group entity_embed
  */
+#[Group('entity_embed')]
+#[RunTestsInSeparateProcesses]
 class EntityReferenceFieldFormatterTest extends EntityEmbedTestBase {
 
   /**
@@ -40,15 +44,22 @@ class EntityReferenceFieldFormatterTest extends EntityEmbedTestBase {
    */
   public function testEntityReferenceFieldFormatter() {
     // Ensure that entity reference field formatters are available as plugins.
-    $this->assertAvailableDisplayPlugins($this->node, [
+    $plugins = [
       'entity_reference:entity_reference_label',
       'entity_reference:entity_reference_entity_id',
       'view_mode:node.full',
       'view_mode:node.rss',
-      'view_mode:node.search_index',
-      'view_mode:node.search_result',
       'view_mode:node.teaser',
-    ]);
+    ];
+    // Drupal 11.4 moved the node search view modes from Node to Search.
+    // @see https://www.drupal.org/project/drupal/issues/3587564
+    if (version_compare(\Drupal::VERSION, '11.4', '<')) {
+      array_splice($plugins, 4, 0, [
+        'view_mode:node.search_index',
+        'view_mode:node.search_result',
+      ]);
+    }
+    $this->assertAvailableDisplayPlugins($this->node, $plugins);
 
     $this->container->get('config.factory')->getEditable('entity_embed.settings')
       ->set('rendered_entity_mode', TRUE)->save();

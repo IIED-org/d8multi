@@ -61,7 +61,7 @@ function _bootstrap_layouts_parse_attributes($string = NULL, array $tokens = [])
     $parts = explode(',', $string);
     foreach ($parts as $attribute) {
       if (strpos($attribute, '|') !== FALSE) {
-        list($key, $value) = explode('|', $token->replace($attribute, $tokens, ['clear' => TRUE]));
+        [$key, $value] = explode('|', $token->replace($attribute, $tokens, ['clear' => TRUE]));
         $attributes[$key] = $value;
       }
     }
@@ -88,10 +88,10 @@ function _bootstrap_layouts_preprocess_layout(array &$variables) {
 
   // Determine the entity, entity type and bundle.
   /** @var \Drupal\Core\Entity\EntityInterface $entity */
-  $entity = isset($variables['content']['#entity']) ? $variables['content']['#entity'] : FALSE;
-  $entity_type = isset($variables['content']['#entity_type']) ? $variables['content']['#entity_type'] : FALSE;
-  $bundle = isset($variables['content']['#bundle']) ? $variables['content']['#bundle'] : FALSE;
-  $view_mode = isset($variables['content']['#view_mode']) ? $variables['content']['#view_mode'] : FALSE;
+  $entity = $variables['content']['#entity'] ?? FALSE;
+  $entity_type = $variables['content']['#entity_type'] ?? FALSE;
+  $bundle = $variables['content']['#bundle'] ?? FALSE;
+  $view_mode = $variables['content']['#view_mode'] ?? FALSE;
 
   $tokens = [];
   if ($entity_type && $entity) {
@@ -103,7 +103,7 @@ function _bootstrap_layouts_preprocess_layout(array &$variables) {
 
   // Add a layout wrapper and its attributes.
   $variables['wrapper'] = $layout->getSetting('layout.wrapper', 'div');
-  $layout_attributes = isset($variables['attributes']) ? $variables['attributes'] : [];
+  $layout_attributes = $variables['attributes'] ?? [];
   $layout_attributes = NestedArray::mergeDeep(_bootstrap_layouts_parse_attributes($layout->getSetting('layout.attributes'), $tokens), $layout_attributes);
 
   $attributes = new Attribute($layout_attributes);

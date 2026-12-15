@@ -2,7 +2,9 @@
 
 namespace Drupal\Tests\search_api\Kernel\Index;
 
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -11,14 +13,13 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group search_api
  */
 #[RunTestsInSeparateProcesses]
+#[Group('search_api')]
 class IndexImportTest extends KernelTestBase {
 
   /**
-   * The search index storage.
-   *
-   * @var \Drupal\Core\Config\Entity\ConfigEntityStorageInterface
+   * The entity type manager.
    */
-  protected $storage;
+  protected EntityTypeManagerInterface $entityTypeManager;
 
   /**
    * Modules to enable for this test.
@@ -53,16 +54,16 @@ class IndexImportTest extends KernelTestBase {
 
     $this->installConfig(['search_api_test_db']);
 
-    $this->storage = $this->container->get('entity_type.manager')->getStorage('search_api_index');
+    $this->entityTypeManager = $this->container->get('entity_type.manager');
   }
 
   /**
    * Tests processors are set after import.
    */
-  public function testIndexImport() {
+  public function testIndexImport(): void {
     // Check initial conditions.
     /** @var \Drupal\search_api\IndexInterface $index */
-    $index = $this->storage->load('database_search_index');
+    $index = $this->entityTypeManager->getStorage('search_api_index')->load('database_search_index');
     $this->assertFalse($index->isValidProcessor('stopwords'), 'Processor is not in index');
 
     // Prepare the import by creating a copy of the active config in sync.
@@ -95,9 +96,9 @@ class IndexImportTest extends KernelTestBase {
 
     // Ensure the static cache is clear and check that our change was correctly
     // imported.
-    $this->storage->resetCache(['database_search_index']);
+    $this->entityTypeManager->getStorage('search_api_index')->resetCache(['database_search_index']);
     /** @var \Drupal\search_api\IndexInterface $imported_index */
-    $imported_index = $this->storage->load('database_search_index');
+    $imported_index = $this->entityTypeManager->getStorage('search_api_index')->load('database_search_index');
     $this->assertTrue($imported_index->isValidProcessor('stopwords'), 'Processor is in index after import');
 
     // Check that the processor does not have the default configuration.

@@ -1,0 +1,5 @@
+services:
+  autologout_cross_origin_logout_test.subscriber:
+    class: Drupal\autologout_cross_origin_logout_test\EventSubscriber\CrossOriginLogoutSubscriber
+    tags:
+      - { name: event_subscriber }

@@ -6,3 +6,9 @@ services:
   plugin.manager.embed.type:
     class: Drupal\embed\EmbedType\EmbedTypeManager
     arguments: ['@container.namespaces', '@cache.discovery', '@module_handler']
+
+  # Hooks (for Drupal 10):
+  Drupal\embed\Hook\EmbedHooks:
+    autowire: true
+  Drupal\embed\Hook\EmbedRequirements:
+    autowire: true

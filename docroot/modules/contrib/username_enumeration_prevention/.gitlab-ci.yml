@@ -23,3 +23,12 @@ variables:
   OPT_IN_TEST_NEXT_MINOR: 1
   OPT_IN_TEST_NEXT_MAJOR: 1
   OPT_IN_TEST_MAX_PHP: 1
+  # Drupal 11.5 and later read the deprecation ignore file from this variable.
+  DRUPAL_DEPRECATION_FILTER_CONFIG: '{"projectIgnoreFile":"$CI_PROJECT_DIR/.deprecation-ignore.txt"}'
+
+# The templates pin the previous major to its minimum PHP version (8.1), whose
+# images can no longer install packages. The phpstan and phpunit previous major
+# jobs inherit this.
+composer (previous major):
+  variables:
+    PHP_VERSION: '8.3'

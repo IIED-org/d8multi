@@ -9,6 +9,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Theme\ThemeManager;
 use Drupal\Core\Url;
 use Drupal\autologout\AutologoutManagerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -87,7 +88,17 @@ class AutologoutSubscriber implements EventSubscriberInterface {
    * @param \Drupal\Core\Language\LanguageManagerInterface $language_manager
    *   The language manager.
    */
-  public function __construct(AutologoutManagerInterface $autologout, AccountInterface $account, ConfigFactory $config, ThemeManager $theme, TimeInterface $time, RequestStack $requestStack, LanguageManagerInterface $language_manager) {
+  public function __construct(
+    AutologoutManagerInterface $autologout,
+    AccountInterface $account,
+    #[Autowire(service: 'config.factory')]
+    ConfigFactory $config,
+    #[Autowire(service: 'theme.manager')]
+    ThemeManager $theme,
+    TimeInterface $time,
+    RequestStack $requestStack,
+    LanguageManagerInterface $language_manager,
+  ) {
     $this->autoLogoutManager = $autologout;
     $this->currentUser = $account;
     $this->config = $config;
@@ -157,12 +168,8 @@ class AutologoutSubscriber implements EventSubscriberInterface {
       $diff = $now - $session;
       if ($diff >= ($timeout + (int) $timeout_padding)) {
         $autologout_manager->logout();
-        // User has changed so force Drupal to remake decisions based on user.
-        global $theme, $theme_key;
-        drupal_static_reset();
-        $theme = NULL;
-        $theme_key = NULL;
-        $this->theme->getActiveTheme();
+        // The user has changed, so make Drupal negotiate the theme again.
+        $this->theme->resetActiveTheme();
         $autologout_manager->inactivityMessage();
       }
       else {

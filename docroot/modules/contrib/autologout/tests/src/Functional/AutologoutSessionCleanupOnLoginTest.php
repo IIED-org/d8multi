@@ -7,6 +7,8 @@ use Behat\Mink\Session;
 use Drupal\Tests\BrowserTestBase;
 use Drupal\Tests\DrupalTestBrowser;
 use Drupal\user\Entity\User;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests session cleanup on login.
@@ -15,6 +17,8 @@ use Drupal\user\Entity\User;
  *
  * @group Autologout
  */
+#[Group('Autologout')]
+#[RunTestsInSeparateProcesses]
 class AutologoutSessionCleanupOnLoginTest extends BrowserTestBase {
 
   /**
@@ -136,7 +140,7 @@ class AutologoutSessionCleanupOnLoginTest extends BrowserTestBase {
 
     // Switch back to session 1 and check no longer logged in.
     $this->restoreSession($session1);
-    $this->drupalGet('node');
+    $this->drupalGet('user');
     self::assertFalse($this->drupalUserIsLoggedIn($this->privilegedUser));
 
     $this->closeAllSessions();
@@ -230,7 +234,6 @@ class AutologoutSessionCleanupOnLoginTest extends BrowserTestBase {
   public function closeAllSessions() {
     $this->database->truncate('sessions')->execute();
     $this->loggedInUsers = [];
-    $this->sessionName = NULL;
     $this->loggedInUser = FALSE;
     $this->mink->resetSessions();
   }

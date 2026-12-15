@@ -19,7 +19,7 @@ dependencies:
     - link
     - options
     - svg_image
-    - text
+    - text_with_summary
     - user
 third_party_settings:
   ds:
@@ -109,8 +109,8 @@ content:
       image_loading:
         attribute: lazy
       svg_attributes:
-        width: ''
-        height: ''
+        width: null
+        height: null
       svg_render_as_image: true
     third_party_settings:
       ds:

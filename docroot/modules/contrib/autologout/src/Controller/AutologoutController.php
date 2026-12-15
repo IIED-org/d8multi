@@ -71,8 +71,15 @@ class AutologoutController extends ControllerBase {
    * Alternative logout.
    */
   public function altLogout() {
-    $redirect_url = $this->autoLogoutManager->getUserRedirectUrl();
-    $this->autoLogoutManager->logout();
+    if ($this->currentUser()->isAnonymous()) {
+      // The session has already ended, so there is nobody to log out. Send
+      // the user to the logout redirect page rather than an access denied.
+      $redirect_url = $this->config('autologout.settings')->get('redirect_url') ?: '/user/login';
+    }
+    else {
+      $redirect_url = $this->autoLogoutManager->getUserRedirectUrl();
+      $this->autoLogoutManager->logout();
+    }
     $url = Url::fromUserInput(
       $redirect_url,
       [
@@ -117,7 +124,7 @@ class AutologoutController extends ControllerBase {
    */
   public function ajaxGetRemainingTime() {
     $req = $this->requestStack->getCurrentRequest();
-    $active = $req->get('uactive');
+    $active = $req->query->get('uactive') ?? $req->request->get('uactive');
     $response = new AjaxResponse();
 
     if (isset($active) && $active === "false") {

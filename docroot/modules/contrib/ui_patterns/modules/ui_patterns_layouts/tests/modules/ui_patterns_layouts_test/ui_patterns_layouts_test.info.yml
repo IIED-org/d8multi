@@ -13,11 +13,11 @@ dependencies:
 
 config_devel:
   install:
-    - field.field.node.article.body
+    - field.field.node.article.field_content
     - node.type.article
     - core.entity_view_display.node.article.default
 
-# Information added by Drupal.org packaging script on 2026-04-08
-version: '8.x-1.15'
+# Information added by Drupal.org packaging script on 2026-10-02
+version: '8.x-1.16'
 project: 'ui_patterns'
-datestamp: 1775641231
+datestamp: 1790936515

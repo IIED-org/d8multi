@@ -4,8 +4,13 @@ namespace Drupal\Tests\autologout\Functional;
 
 use Drupal\Component\Serialization\Json;
 use Drupal\Core\Config\Config;
+use Drupal\Core\Language\LanguageInterface;
+use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\Tests\BrowserTestBase;
 use Drupal\user\Entity\User;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Test the Autologout ajax endpoints.
@@ -14,6 +19,8 @@ use Drupal\user\Entity\User;
  *
  * @group Autologout
  */
+#[Group('Autologout')]
+#[RunTestsInSeparateProcesses]
 class AutologoutAjaxTest extends BrowserTestBase {
 
   /**
@@ -34,6 +41,8 @@ class AutologoutAjaxTest extends BrowserTestBase {
     'autologout',
     'menu_ui',
     'block',
+    'image',
+    'language',
   ];
 
   /**
@@ -109,7 +118,7 @@ class AutologoutAjaxTest extends BrowserTestBase {
 
     // Check that the user can access the page after login and get URLs with
     // CSRF tokens from drupalSettings.
-    $this->drupalGet('node');
+    $this->drupalGet('user');
     $this->assertSession()->statusCodeEquals(200);
     $settings = $this->getDrupalSettings();
 
@@ -150,7 +159,7 @@ class AutologoutAjaxTest extends BrowserTestBase {
     $this->assertSession()->statusCodeEquals(200);
 
     // Check we are now logged out.
-    $this->drupalGet('node');
+    $this->drupalGet('user');
     $this->assertSession()->statusCodeEquals(200);
     self::assertFalse($this->drupalUserIsLoggedIn($this->privilegedUser));
 
@@ -173,7 +182,7 @@ class AutologoutAjaxTest extends BrowserTestBase {
 
     // Check that the user can access the page after login and get URLs with
     // CSRF tokens from drupalSettings.
-    $this->drupalGet('node');
+    $this->drupalGet('user');
     $this->assertSession()->statusCodeEquals(200);
     $settings = $this->getDrupalSettings();
 
@@ -232,7 +241,7 @@ class AutologoutAjaxTest extends BrowserTestBase {
     $this->assertSession()->statusCodeEquals(200);
 
     // Check we are now logged out.
-    $this->drupalGet('node');
+    $this->drupalGet('user');
     $this->assertSession()->statusCodeEquals(200);
     self::assertFalse($this->drupalUserIsLoggedIn($this->privilegedUser));
   }
@@ -245,7 +254,7 @@ class AutologoutAjaxTest extends BrowserTestBase {
 
     // Check that the user can access the page after login and get URLs with
     // CSRF tokens from drupalSettings.
-    $this->drupalGet('node');
+    $this->drupalGet('user');
     $this->assertSession()->statusCodeEquals(200);
     self::assertTrue($this->drupalUserIsLoggedIn($this->privilegedUser));
     $settings = $this->getDrupalSettings();
@@ -275,7 +284,7 @@ class AutologoutAjaxTest extends BrowserTestBase {
     sleep(14);
 
     // Check we are still logged in.
-    $this->drupalGet('node');
+    $this->drupalGet('user');
     $this->assertSession()->statusCodeEquals(200);
     self::assertTrue($this->drupalUserIsLoggedIn($this->privilegedUser));
 
@@ -288,6 +297,121 @@ class AutologoutAjaxTest extends BrowserTestBase {
     // Note: User is logged out so should get 403.
     $this->drupalGet($ajaxSetLastParts['path'], ['query' => $ajaxSetLastParts['query']]);
     $this->assertSession()->statusCodeEquals(403);
+  }
+
+  /**
+   * Tests prefixed callbacks after the server-side inactivity deadline.
+   */
+  public function testLanguagePrefixedCallbacks(): void {
+    $this->moduleConfig
+      ->set('timeout', 300)
+      ->set('padding', 0)
+      ->set('no_dialog', TRUE)
+      ->set('enforce_admin', TRUE)
+      ->set('no_individual_logout_threshold', TRUE)
+      ->set('redirect_url', '/user/login')
+      ->save();
+    $languages = [];
+    foreach (['en', 'ja', 'zh-hans', 'th'] as $langcode) {
+      $language = ConfigurableLanguage::load($langcode);
+      if ($language === NULL) {
+        $language = ConfigurableLanguage::createFromLangcode($langcode);
+        $language->save();
+      }
+      $languages[$langcode] = $language;
+    }
+    $this->config('language.negotiation')
+      ->set('url.prefixes', array_combine(array_keys($languages), array_keys($languages)))
+      ->save();
+    $this->container->get('language_negotiator')->saveConfiguration(
+      LanguageInterface::TYPE_INTERFACE,
+      ['language-url' => 0, 'language-selected' => 1]
+    );
+    $base_path = rtrim((string) parse_url($this->baseUrl, PHP_URL_PATH), '/');
+
+    foreach (array_keys($languages) as $langcode) {
+      $this->drupalLogin($this->privilegedUser);
+      $this->getSession()->visit($this->getAbsoluteUrl("/$langcode/user"));
+      $this->assertSession()->statusCodeEquals(200);
+      $settings = $this->getDrupalSettings()['autologout'];
+      $this->assertSame("$base_path/$langcode/user/login", parse_url($settings['redirect_url'], PHP_URL_PATH));
+
+      // Active clients must still be able to refresh an expired timer.
+      $this->expireUserSession();
+      $this->getSession()->visit($this->getAbsoluteUrl($settings['ajax_set_last_url']));
+      $this->assertSession()->statusCodeEquals(200);
+      $this->getSession()->visit($this->getAbsoluteUrl("/$langcode/user"));
+      $this->assertSession()->statusCodeEquals(200);
+      $this->assertTrue($this->drupalUserIsLoggedIn($this->privilegedUser));
+
+      // Inactive clients must reach logout instead of losing callback access.
+      $settings = $this->getDrupalSettings()['autologout'];
+      $this->expireUserSession();
+      $this->getSession()->visit($this->getAbsoluteUrl($settings['ajax_get_time_left_url'] . '&uactive=false'));
+      $this->assertSession()->statusCodeEquals(200);
+      $commands = Json::decode($this->getSession()->getPage()->getContent());
+      $remaining = array_filter($commands, static fn(array $command): bool => $command['command'] === 'settings' && array_key_exists('time', $command['settings']));
+      $this->assertCount(1, $remaining);
+      $command = reset($remaining);
+      $this->assertNotFalse($command);
+      $this->assertSame(0, $command['settings']['time']);
+      $this->getSession()->visit($this->getAbsoluteUrl($settings['ajax_logout_url']));
+      $this->assertSession()->statusCodeEquals(200);
+      $this->getSession()->visit($this->getAbsoluteUrl($settings['redirect_url']));
+      $this->assertSession()->fieldExists('name');
+      $this->assertSame("$base_path/$langcode/user/login", parse_url($this->getSession()->getCurrentUrl(), PHP_URL_PATH));
+      $this->loggedInUser = FALSE;
+    }
+    $this->getSession()->visit($this->getAbsoluteUrl($settings['ajax_logout_url']));
+    $this->assertSession()->statusCodeEquals(403);
+    $this->drupalLogin($this->privilegedUser);
+    $this->assertTrue($this->drupalUserIsLoggedIn($this->privilegedUser));
+  }
+
+  /**
+   * Tests that callback detection leaves image download parameters unchanged.
+   */
+  public function testCallbackDetectionPreservesDownloadRequest(): void {
+    $request = Request::create('/system/files/styles/thumbnail/private/synthetic.png');
+    $request->query->set('file', 'unchanged-synthetic.png');
+    $original_query = $request->query->all();
+    $original_attributes = $request->attributes->all();
+    $stack = $this->container->get('request_stack');
+    $this->container->get('path.current')->setPath($request->getPathInfo(), $request);
+    $stack->push($request);
+    try {
+      $this->assertTrue($this->container->get('autologout.manager')->preventJs());
+      $this->assertSame($original_query, $request->query->all());
+      $this->assertSame($original_attributes, $request->attributes->all());
+    }
+    finally {
+      $stack->pop();
+    }
+  }
+
+  /**
+   * Advances the current test user's session beyond the configured deadline.
+   */
+  private function expireUserSession(): void {
+    $database = $this->container->get('database');
+    $sessions = $database->select('sessions', 's')->fields('s', ['sid', 'session'])
+      ->condition('uid', $this->privilegedUser->id())->execute()->fetchAll();
+    $this->assertCount(1, $sessions);
+    $session = reset($sessions);
+    $this->assertNotFalse($session);
+    $this->assertIsString($session->session);
+    $timeout = (int) $this->moduleConfig->get('timeout');
+    $expired = preg_replace_callback(
+      '/(s:15:"autologout_last";i:)\d+;/',
+      static fn(array $matches): string => $matches[1] . (time() - $timeout - 1) . ';',
+      $session->session,
+      -1,
+      $replacements
+    );
+    $this->assertNotNull($expired);
+    $this->assertSame(1, $replacements);
+    $database->update('sessions')->fields(['session' => $expired])
+      ->condition('sid', $session->sid)->execute();
   }
 
 }

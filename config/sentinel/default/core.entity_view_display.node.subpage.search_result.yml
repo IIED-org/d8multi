@@ -13,7 +13,7 @@ dependencies:
     - node.type.subpage
   module:
     - ds
-    - text
+    - text_with_summary
     - user
 third_party_settings:
   ds:

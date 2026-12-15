@@ -74,7 +74,8 @@ interface EmbedButtonInterface extends ConfigEntityInterface {
    * plugin's default icon is used.
    *
    * @return string
-   *   The URL of the button icon.
+   *   The URL of the button icon, or an empty string if the button has neither
+   *   an icon nor an embed type.
    */
   public function getIconUrl();
 

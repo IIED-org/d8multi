@@ -6,10 +6,10 @@
  */
 
 // cspell:ignore whitelisted
-
 use Drupal\Component\Utility\Xss;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
+use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\Core\Url;
 use Drupal\user\Entity\User;
 
@@ -73,7 +73,7 @@ function _autologout_user_uid_timeout_validate($element, FormStateInterface $for
 
   // Set error if timeout isn't strictly a number between 60 and max.
   if ($timeout != "" && ($timeout < 10 || ($timeout > 0 && $timeout < 60) || $timeout > $max_timeout || !is_numeric($timeout))) {
-    $form_state->setError($element, t('The timeout must be an integer greater than 60, and less then %max.', ['%max' => $max_timeout]));
+    $form_state->setError($element, t('The timeout must be an integer greater than 60, and less than %max.', ['%max' => $max_timeout]));
   }
 }
 
@@ -122,6 +122,14 @@ function autologout_autologout_prevent() {
   // getPath is used because Url::fromRoute('<current>')->toString() doesn't
   // give correct path for XHR request.
   $url = \Drupal::service('path.current')->getPath();
+  // The request subscriber invokes this hook before routing, when the path
+  // still has its language prefix. Resolve it as the router will, on a clone
+  // of the request because the image style path processor changes query
+  // parameters. Once the request is routed the path is already resolved.
+  $request = \Drupal::request();
+  if (!$request->attributes->has(RouteObjectInterface::ROUTE_NAME)) {
+    $url = \Drupal::service('path_processor_manager')->processInbound($url, clone $request);
+  }
   $path_args = explode('/', $url);
 
   // Check if user IP address is in the allow list.

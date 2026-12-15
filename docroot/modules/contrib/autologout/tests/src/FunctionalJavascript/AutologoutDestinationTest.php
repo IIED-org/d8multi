@@ -5,12 +5,16 @@ namespace Drupal\Tests\autologout\FunctionalJavascript;
 use Drupal\Core\Config\ConfigFactory;
 use Drupal\Core\Url;
 use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Test that checks if the destination parameter is set correctly.
  *
  * @group Autologout
  */
+#[Group('Autologout')]
+#[RunTestsInSeparateProcesses]
 class AutologoutDestinationTest extends WebDriverTestBase {
 
   /**
@@ -79,7 +83,7 @@ class AutologoutDestinationTest extends WebDriverTestBase {
     $this->drupalGet('/user/' . $this->privilegedUser->id());
 
     $session = $this->assertSession();
-    $session->waitForElement('css', 'div[aria-describedby=autologout-confirm]', 2500);
+    $session->waitForElement('css', 'div[aria-describedby="autologout-confirm"]', 2500);
 
     $this->getSession()->wait(5000);
 
@@ -103,7 +107,7 @@ class AutologoutDestinationTest extends WebDriverTestBase {
     $this->drupalGet('/user/' . $this->privilegedUser->id());
 
     $session = $this->assertSession();
-    $session->waitForElement('css', 'div[aria-describedby=autologout-confirm]', 2500);
+    $session->waitForElement('css', 'div[aria-describedby="autologout-confirm"]', 2500);
 
     $this->getSession()->wait(5000);
 

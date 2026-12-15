@@ -1,0 +1,23 @@
+includes:
+  # CI creates this file, with the value of $_PHPSTAN_BASELINE_FILENAME.
+  - phpstan-baseline.neon
+parameters:
+    level: 0
+    fileExtensions:
+        - php
+        - module
+        - inc
+        - install
+        - theme
+        - profile
+    reportUnmatchedIgnoredErrors: false
+    ignoreErrors:
+        # new static() is a best practice in Drupal, so we cannot fix that.
+        - "#^Unsafe usage of new static#"
+        # Drupal 10 doesn't have these classes. PHP ignores attributes whose
+        # class doesn't exist, and the code checks for RequirementSeverity.
+        # @todo Remove once the module requires Drupal 11.3.
+        - "#^Attribute class PHPUnit\\\\Framework\\\\Attributes\\\\.* does not exist#"
+        - "#^Attribute class Drupal\\\\Core\\\\Hook\\\\Attribute\\\\.* does not exist#"
+        - "#^Attribute class Drupal\\\\Core\\\\Entity\\\\Attribute\\\\ConfigEntityType does not exist#"
+        - "#^Access to constant Error on an unknown class Drupal\\\\Core\\\\Extension\\\\Requirement\\\\RequirementSeverity#"

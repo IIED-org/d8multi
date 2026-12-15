@@ -1,0 +1,63 @@
+# Slim pipeline for gitlab-ci-local (https://github.com/firecow/gitlab-ci-local):
+# the jobs of .gitlab-ci.yml that reproduce on a laptop.
+#
+# Left out, and gated on the remote pipeline instead:
+# - the templates' jobs (composer and its previous and next major variants,
+#   phpstan, cspell, eslint): gitlab-ci-local cannot evaluate their rules
+#   (firecow/gitlab-ci-local#1893);
+# - the webship-js browser jobs, which need the built Drupal site and its
+#   database service. Run the suite against a local site instead:
+#   LAUNCH_URL=https://<site>.ddev.site yarn test
+#
+# Usage:
+#   gitlab-ci-local --file .gitlab-ci-local.yml          # every job
+#   gitlab-ci-local --file .gitlab-ci-local.yml phpcs    # one job
+stages:
+  - validate
+
+variables:
+  YARN_ENABLE_IMMUTABLE_INSTALLS: "false"
+
+# What the templates' composer-lint job checks.
+composer-lint:
+  stage: validate
+  image: composer:2
+  script:
+    - composer validate --no-check-publish
+  allow_failure: false
+
+# The templates' phpcs job: their default config (the Drupal standard) and
+# the coder they install.
+phpcs:
+  stage: validate
+  image: php:8.5-cli
+  before_script:
+    - apt-get update -qq > /dev/null && apt-get install -y -qq git unzip > /dev/null
+    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+    - composer global config --no-plugins allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
+    - composer global require --no-interaction --no-progress "drupal/coder:^8.3"
+    - export PATH="$(composer global config bin-dir --absolute):$PATH"
+  script:
+    - curl -sSf https://git.drupalcode.org/project/gitlab_templates/-/raw/1.17.6/assets/phpcs.xml.dist -o /tmp/phpcs.xml.dist
+    - phpcs --standard=/tmp/phpcs.xml.dist -s --ignore=node_modules .
+  allow_failure: false
+
+# The custom jobs of .gitlab-ci.yml, as they are there.
+'eslint (webship-js config)':
+  stage: validate
+  image: node:24
+  script:
+    - npm install --no-save eslint@8 eslint-config-prettier@8
+    - node ./node_modules/eslint/bin/eslint.js --no-eslintrc -c tests/.eslintrc.json --no-ignore cucumber.js cucumber.shared.js
+  allow_failure: false
+
+'webship-js dry run':
+  stage: validate
+  image: node:24
+  variables:
+    WEBSHIP_REPORT_DISABLE: "1"
+  script:
+    - corepack enable
+    - yarn install
+    - CUCUMBER_TAGS='not @wip' yarn test --dry-run
+  allow_failure: false

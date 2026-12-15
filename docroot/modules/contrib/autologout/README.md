@@ -58,6 +58,42 @@ information, see [Installing Drupal Modules](https://www.drupal.org/docs/extendi
   autologout kicks in.
 
 
+## Accessibility
+
+An inactivity logout is a time limit, so it falls under WCAG 2.2 Success
+Criterion 2.2.1
+[Timing Adjustable](https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html)
+(Level A). A site meets it when users are warned before the time expires, are
+given at least 20 seconds to extend it with a simple action, and can extend it
+at least ten times.
+
+The default configuration meets this. When the timeout is reached, a modal
+dialog takes focus and asks whether the user needs more time. Answering **Yes**
+resets the timer, as often as the user likes. The dialog stays open for the
+**Timeout padding** period, 20 seconds by default.
+
+These settings can take a site out of conformance:
+
+- **Timeout padding** below 20 seconds leaves too little time to respond.
+  Users of screen readers, switch access or magnification often need more than
+  the minimum, so consider 60 seconds or more.
+- **Do not display the logout dialog** logs users out with no warning at all.
+- **Disable buttons** removes the **Yes** button, so the user cannot extend the
+  session. Closing the dialog logs the user out.
+- **Message to display in the logout dialog** should say plainly that the user
+  is about to be logged out, that unsaved work will be lost, and how to stay
+  logged in. Keep the **Yes** and **No** button labels clear when changing them.
+
+Logging users out with no way to extend the session conforms only if one of
+the criterion's exceptions applies, such as a time limit longer than 20 hours.
+
+Criterion 2.2.6
+[Timeouts](https://www.w3.org/WAI/WCAG22/Understanding/timeouts.html)
+(Level AAA) also asks that users be told, before they start a task, how long
+they can be inactive before they lose data. To meet it, state the inactivity
+timeout on login or form pages.
+
+
 ## Developer API
 
 Three hooks are available for customising autologout behaviour:

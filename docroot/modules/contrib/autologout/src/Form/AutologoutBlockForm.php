@@ -2,6 +2,7 @@
 
 namespace Drupal\autologout\Form;
 
+use Drupal\Core\Access\CsrfTokenGenerator;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
@@ -21,6 +22,13 @@ class AutologoutBlockForm extends FormBase {
   protected $autoLogoutManager;
 
   /**
+   * The CSRF token generator.
+   *
+   * @var \Drupal\Core\Access\CsrfTokenGenerator
+   */
+  protected $csrfToken;
+
+  /**
    * {@inheritdoc}
    */
   public function getFormId() {
@@ -32,9 +40,14 @@ class AutologoutBlockForm extends FormBase {
    *
    * @param \Drupal\autologout\AutologoutManagerInterface $autologout
    *   The autologout manager service.
+   * @param \Drupal\Core\Access\CsrfTokenGenerator|null $csrf_token
+   *   The CSRF token generator.
    */
-  public function __construct(AutologoutManagerInterface $autologout) {
+  public function __construct(AutologoutManagerInterface $autologout, ?CsrfTokenGenerator $csrf_token = NULL) {
     $this->autoLogoutManager = $autologout;
+    // Optional so that subclasses calling the old constructor keep working.
+    // @phpstan-ignore globalDrupalDependencyInjection.useDependencyInjection
+    $this->csrfToken = $csrf_token ?? \Drupal::csrfToken();
   }
 
   /**
@@ -42,7 +55,8 @@ class AutologoutBlockForm extends FormBase {
    */
   public static function create(ContainerInterface $container) {
     return new static(
-      $container->get('autologout.manager')
+      $container->get('autologout.manager'),
+      $container->get('csrf_token')
     );
   }
 
@@ -52,7 +66,7 @@ class AutologoutBlockForm extends FormBase {
   public function buildForm(array $form, FormStateInterface $form_state) {
     // Generate CSRF token for the AJAX URL.
     $url = Url::fromRoute('autologout.ajax_set_last');
-    $token = \Drupal::csrfToken()->get($url->getInternalPath());
+    $token = $this->csrfToken->get($url->getInternalPath());
 
     $form['reset'] = [
       '#type' => 'button',

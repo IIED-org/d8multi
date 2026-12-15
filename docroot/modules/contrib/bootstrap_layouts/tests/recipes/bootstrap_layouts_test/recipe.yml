@@ -1,0 +1,14 @@
+name: 'Bootstrap Layouts test fixtures'
+description: 'The Article content type with Layout Builder and per-item overrides, for the webship-js suite.'
+type: 'Testing'
+recipes:
+  # Drupal 11.4's Standard profile no longer creates Article.
+  - core/recipes/article_content_type
+install:
+  - layout_builder
+  - bootstrap_layouts
+config:
+  actions:
+    core.entity_view_display.node.article.default:
+      enableLayoutBuilder: []
+      allowLayoutOverrides: true

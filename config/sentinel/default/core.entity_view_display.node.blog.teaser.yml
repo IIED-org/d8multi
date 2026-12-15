@@ -14,7 +14,7 @@ dependencies:
     - field.field.node.blog.field_video
     - node.type.blog
   module:
-    - text
+    - text_with_summary
     - user
 id: node.blog.teaser
 targetEntityType: node

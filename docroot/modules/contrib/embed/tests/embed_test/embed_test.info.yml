@@ -6,7 +6,7 @@ dependencies:
   - embed:embed
   - drupal:node
 
-# Information added by Drupal.org packaging script on 2025-01-23
-version: '8.x-1.10'
+# Information added by Drupal.org packaging script on 2026-12-03
+version: '8.x-1.13'
 project: 'embed'
-datestamp: 1737662979
+datestamp: 1796281022

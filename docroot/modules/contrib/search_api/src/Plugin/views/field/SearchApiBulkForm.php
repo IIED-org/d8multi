@@ -2,7 +2,6 @@
 
 namespace Drupal\search_api\Plugin\views\field;
 
-use Drupal\views\Attribute\ViewsField;
 use Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException;
 use Drupal\Component\Plugin\Exception\PluginNotFoundException;
 use Drupal\Core\Entity\EntityInterface;
@@ -12,6 +11,7 @@ use Drupal\Core\Language\LanguageInterface;
 use Drupal\Core\TypedData\TranslatableInterface;
 use Drupal\search_api\SearchApiException;
 use Drupal\system\ActionConfigEntityInterface;
+use Drupal\views\Attribute\ViewsField;
 use Drupal\views\Entity\Render\ConfigurableLanguageRenderer;
 use Drupal\views\Plugin\views\display\DisplayPluginBase;
 use Drupal\views\Plugin\views\field\BulkForm;
@@ -28,8 +28,22 @@ class SearchApiBulkForm extends BulkForm {
 
   use SearchApiFieldTrait {
     preRender as traitPreRender;
-    defineOptions as ignoreDefineOptions;
-    buildOptionsForm as ignoreBuildOptionsForm;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function defineOptions(): array {
+    // Intentionally overridden to avoid SearchApiFieldTrait implementation.
+    return parent::defineOptions();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function buildOptionsForm(&$form, FormStateInterface $form_state): void {
+    // Intentionally overridden to avoid SearchApiFieldTrait implementation.
+    parent::buildOptionsForm($form, $form_state);
   }
 
   /**
@@ -106,7 +120,7 @@ class SearchApiBulkForm extends BulkForm {
 
     // If the view is using a table style, provide a placeholder for a "select
     // all" checkbox.
-    if (($this->view->style_plugin ?? NULL) instanceof Table) {
+    if ($this->view->style_plugin instanceof Table) {
       // Add the tableselect css classes.
       $this->options['element_label_class'] .= 'select-all';
       // Hide the actual label of the field on the table header.

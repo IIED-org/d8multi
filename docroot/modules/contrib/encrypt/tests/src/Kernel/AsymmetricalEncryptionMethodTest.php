@@ -6,12 +6,16 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\encrypt\Entity\EncryptionProfile;
 use Drupal\encrypt\Exception\EncryptionMethodCanNotDecryptException;
 use Drupal\key\Entity\Key;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests asymmetrical_encryption_method encryption method.
  *
  * @group encrypt
  */
+#[Group('encrypt')]
+#[RunTestsInSeparateProcesses]
 class AsymmetricalEncryptionMethodTest extends KernelTestBase {
 
   /**

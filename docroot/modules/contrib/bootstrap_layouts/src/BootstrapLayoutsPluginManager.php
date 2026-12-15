@@ -2,6 +2,7 @@
 
 namespace Drupal\bootstrap_layouts;
 
+use Drupal\Component\Plugin\Attribute\Plugin;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
@@ -11,6 +12,9 @@ use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\Theme\ThemeManagerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
+/**
+ * Base plugin manager for the Bootstrap Layouts plugin types.
+ */
 class BootstrapLayoutsPluginManager extends DefaultPluginManager implements ContainerInjectionInterface {
 
   use StringTranslationTrait;
@@ -59,8 +63,8 @@ class BootstrapLayoutsPluginManager extends DefaultPluginManager implements Cont
    * @param string|null $plugin_interface
    *   (optional) The interface each plugin should implement.
    * @param string $plugin_definition_annotation_name
-   *   (optional) The name of the annotation that contains the plugin definition.
-   *   Defaults to 'Drupal\Component\Annotation\Plugin'.
+   *   (optional) The name of the annotation that contains the plugin
+   *   definition. Defaults to 'Drupal\Component\Annotation\Plugin'.
    */
   public function __construct(\Traversable $namespaces, CacheBackendInterface $cache_backend, ModuleHandlerInterface $module_handler, ThemeHandlerInterface $theme_handler, ThemeManagerInterface $theme_manager, $plugin_interface = NULL, $plugin_definition_annotation_name = 'Drupal\Component\Annotation\Plugin') {
     $filenames = [];
@@ -76,7 +80,7 @@ class BootstrapLayoutsPluginManager extends DefaultPluginManager implements Cont
     $merged_namespaces = new \ArrayObject($merged_namespaces);
 
     // Construct the plugin manager now.
-    parent::__construct('Plugin/BootstrapLayouts', $merged_namespaces, $module_handler, $plugin_interface, $plugin_definition_annotation_name);
+    parent::__construct('Plugin/BootstrapLayouts', $merged_namespaces, $module_handler, $plugin_interface, Plugin::class, $plugin_definition_annotation_name);
 
     // Set the theme handler and manager.
     $this->themeHandler = $theme_handler;

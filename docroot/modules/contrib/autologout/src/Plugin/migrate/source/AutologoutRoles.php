@@ -12,6 +12,8 @@ use Drupal\migrate_drupal\Plugin\migrate\source\DrupalSqlBase;
  *   id = "autologout_roles",
  *   source_module = "autologout",
  * )
+ *
+ * @phpstan-ignore class.extendsDeprecatedClass
  */
 class AutologoutRoles extends DrupalSqlBase {
 

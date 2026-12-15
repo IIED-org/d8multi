@@ -2,11 +2,11 @@
 
 namespace Drupal\search_api\Plugin\views\argument;
 
-use Drupal\views\Attribute\ViewsArgument;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\search_api\Entity\Index;
 use Drupal\search_api\LoggerTrait;
 use Drupal\search_api\SearchApiException;
+use Drupal\views\Attribute\ViewsArgument;
 
 /**
  * Defines a contextual filter for displaying a "More Like This" list.
@@ -67,9 +67,13 @@ class SearchApiMoreLikeThis extends SearchApiStandard {
    */
   public function query($group_by = FALSE) {
     try {
-      $server = $this->query->getIndex()->getServerInstance();
-      if (!$server->supportsFeature('search_api_mlt')) {
-        $backend_id = $server->getBackendId();
+      $index = $this->query->getIndex();
+      if (!$index->status()) {
+        return;
+      }
+      $server = $index->getServerInstanceIfAvailable();
+      if (!$server?->supportsFeature('search_api_mlt')) {
+        $backend_id = $server?->getBackendId();
         $this->getLogger()->error('The search backend "@backend_id" does not offer "More like this" functionality.',
           ['@backend_id' => $backend_id]);
         $this->query->abort();

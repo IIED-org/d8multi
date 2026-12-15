@@ -37,7 +37,7 @@ class PageManager extends BootstrapLayoutsHandlerBase {
         }
 
         // Retrieve any layout settings.
-        $settings = isset($info['layout_settings']) ? $info['layout_settings'] : [];
+        $settings = $info['layout_settings'] ?? [];
 
         // Create a new BootstrapLayout instance.
         $layouts[$entity_id] = new BootstrapLayout($id, $regions, $settings);

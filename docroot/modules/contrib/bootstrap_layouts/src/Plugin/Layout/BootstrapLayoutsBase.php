@@ -16,13 +16,6 @@ use Drupal\Core\Layout\LayoutDefault;
 class BootstrapLayoutsBase extends LayoutDefault implements PluginFormInterface {
 
   /**
-   * {@inheritdoc}
-   */
-  public function __construct(array $configuration, $plugin_id, $plugin_definition) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-  }
-
-  /**
    * Provides a default region definition.
    *
    * @return array
@@ -150,7 +143,7 @@ class BootstrapLayoutsBase extends LayoutDefault implements PluginFormInterface 
       $region_label = $region_info['label'];
       $default_values = NestedArray::mergeDeep(
         $this->getRegionDefaults(),
-        isset($configuration['regions'][$region]) ? $configuration['regions'][$region] : [],
+        $configuration['regions'][$region] ?? [],
         $complete_form_state->getValue(['regions', $region], [])
       );
 
@@ -222,6 +215,7 @@ class BootstrapLayoutsBase extends LayoutDefault implements PluginFormInterface 
     }
 
     $this->configuration = $configuration;
+    return $this;
   }
 
   /**
@@ -251,4 +245,5 @@ class BootstrapLayoutsBase extends LayoutDefault implements PluginFormInterface 
    */
   public function validateConfigurationForm(array &$form, FormStateInterface $form_state) {
   }
+
 }

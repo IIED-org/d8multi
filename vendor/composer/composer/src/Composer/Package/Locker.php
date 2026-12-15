@@ -18,6 +18,7 @@ use Composer\Pcre\Preg;
 use Composer\Repository\InstalledRepository;
 use Composer\Repository\LockArrayRepository;
 use Composer\Repository\PlatformRepository;
+use Composer\Repository\RepositoryManager;
 use Composer\Repository\RootPackageRepository;
 use Composer\Util\ProcessExecutor;
 use Composer\Package\Dumper\ArrayDumper;
@@ -36,6 +37,8 @@ use Seld\JsonLint\ParsingException;
  */
 class Locker
 {
+    /** @var IOInterface */
+    private $io;
     /** @var JsonFile */
     private $lockFile;
     /** @var InstallationManager */
@@ -54,6 +57,8 @@ class Locker
     private $lockDataCache = null;
     /** @var bool */
     private $virtualFileWritten = false;
+    /** @var ?RepositoryManager */
+    private $repositoryManager = null;
 
     /**
      * Initializes packages locker.
@@ -64,6 +69,7 @@ class Locker
      */
     public function __construct(IOInterface $io, JsonFile $lockFile, InstallationManager $installationManager, string $composerFileContents, ?ProcessExecutor $process = null)
     {
+        $this->io = $io;
         $this->lockFile = $lockFile;
         $this->installationManager = $installationManager;
         $this->hash = hash('md5', $composerFileContents);
@@ -71,6 +77,16 @@ class Locker
         $this->loader = new ArrayLoader(null, true);
         $this->dumper = new ArrayDumper();
         $this->process = $process ?? new ProcessExecutor($io);
+    }
+
+    /**
+     * Enables keeping http headers out of the lock file, they are restored from the repository config when loading it
+     *
+     * @internal
+     */
+    public function setRepositoryManager(RepositoryManager $repositoryManager): void
+    {
+        $this->repositoryManager = $repositoryManager;
     }
 
     /**
@@ -91,26 +107,26 @@ class Locker
         $content = JsonFile::parseJson($composerFileContents, 'composer.json');
 
         $relevantKeys = [
-            'name',
-            'version',
-            'require',
-            'require-dev',
-            'conflict',
-            'replace',
-            'provide',
-            'minimum-stability',
-            'prefer-stable',
-            'repositories',
-            'extra',
+            'name' => true,
+            'version' => true,
+            'require' => true,
+            'require-dev' => true,
+            'conflict' => true,
+            'replace' => true,
+            'provide' => true,
+            'minimum-stability' => true,
+            'prefer-stable' => true,
+            'repositories' => true,
+            'extra' => true,
         ];
 
-        $relevantContent = [];
-
-        foreach (array_intersect($relevantKeys, array_keys($content)) as $key) {
-            $relevantContent[$key] = $content[$key];
-        }
+        $relevantContent = array_intersect_key($content, $relevantKeys);
         if (isset($content['config']['platform'])) {
             $relevantContent['config']['platform'] = $content['config']['platform'];
+        }
+        // policy changes which versions an update may pick, so changing it should flag the lock as outdated
+        if (isset($content['config']['policy'])) {
+            $relevantContent['config']['policy'] = $content['config']['policy'];
         }
 
         ksort($relevantContent);
@@ -181,6 +197,9 @@ class Locker
             $packageByName = [];
             foreach ($lockedPackages as $info) {
                 $package = $this->loader->load($info);
+                if ($this->repositoryManager !== null) {
+                    $this->repositoryManager->restoreHttpHeaders($package);
+                }
                 $packages->addPackage($package);
                 $packageByName[$package->getName()] = $package;
 
@@ -418,7 +437,8 @@ class Locker
     /**
      * Updates the lock file's hash in-place from a given composer.json's JsonFile
      *
-     * This does not reload or require any packages, and retains the filemtime of the lock file.
+     * This does not reload or require any packages. If $vendorDir was up to date with the lock file,
+     * it is touched afterwards so it does not look older than the rewritten lock file.
      *
      * Use this only to update the lock file hash after updating a composer.json in ways that are guaranteed NOT to impact the dependency resolution.
      *
@@ -426,14 +446,18 @@ class Locker
      *
      * @param (callable(array<string, mixed>): array<string, mixed>)|null $dataProcessor Receives the lock data and can process it before it gets written to disk
      */
-    public function updateHash(JsonFile $composerJson, ?callable $dataProcessor = null): void
+    public function updateHash(JsonFile $composerJson, ?callable $dataProcessor = null, ?string $vendorDir = null): void
     {
         $contents = file_get_contents($composerJson->getPath());
         if (false === $contents) {
             throw new \RuntimeException('Unable to read '.$composerJson->getPath().' contents to update the lock file hash.');
         }
 
+        // a vendor dir older than the lock still needs an install, so leave it looking outdated
+        $vendorMtime = $vendorDir !== null && is_dir($vendorDir) ? filemtime($vendorDir) : false;
         $lockMtime = filemtime($this->lockFile->getPath());
+        $vendorUpToDate = is_int($vendorMtime) && is_int($lockMtime) && $vendorMtime >= $lockMtime;
+
         $lockData = $this->lockFile->read();
         $lockData['content-hash'] = Locker::getContentHash($contents);
         if ($dataProcessor !== null) {
@@ -443,8 +467,10 @@ class Locker
         $this->lockFile->write($this->fixupJsonDataType($lockData));
         $this->lockDataCache = null;
         $this->virtualFileWritten = false;
-        if (is_int($lockMtime)) {
-            @touch($this->lockFile->getPath(), $lockMtime);
+
+        // keeps make-style "vendor: composer.lock" rules from reinstalling, see #11405
+        if ($vendorUpToDate && $vendorDir !== null) {
+            @touch($vendorDir);
         }
     }
 
@@ -479,6 +505,7 @@ class Locker
     private function lockPackages(array $packages): array
     {
         $locked = [];
+        $packagesWithHeaders = [];
 
         foreach ($packages as $package) {
             if ($package instanceof AliasPackage) {
@@ -498,9 +525,10 @@ class Locker
             $spec = $this->dumper->dump($package);
             unset($spec['version_normalized']);
 
-            // always move time to the end of the package definition
+            // always move time and published-time to the end of the package definition
             $time = $spec['time'] ?? null;
-            unset($spec['time']);
+            $publishedTime = $spec['published-time'] ?? null;
+            unset($spec['time'], $spec['published-time']);
             if ($package->isDev() && $package->getInstallationSource() === 'source') {
                 // use the exact commit time of the current reference if it's a dev package
                 $time = $this->getPackageTime($package) ?: $time;
@@ -508,10 +536,24 @@ class Locker
             if (null !== $time) {
                 $spec['time'] = $time;
             }
+            if (null !== $publishedTime) {
+                $spec['published-time'] = $publishedTime;
+            }
 
             unset($spec['installation-source']);
 
+            if ($this->repositoryManager !== null) {
+                $spec = $this->repositoryManager->removeRestorableHttpHeaders($package, $spec);
+            }
+            if (isset($spec['transport-options']['http']['header'])) {
+                $packagesWithHeaders[] = $name;
+            }
+
             $locked[] = $spec;
+        }
+
+        if (\count($packagesWithHeaders) > 0) {
+            $this->io->writeError('<warning>The transport options of '.implode(', ', $packagesWithHeaders).' contain http headers which will be stored in composer.lock. If they contain credentials, configure them in auth.json or on a composer repository\'s options instead.</warning>');
         }
 
         usort($locked, static function ($a, $b) {
@@ -549,12 +591,16 @@ class Locker
         $datetime = null;
 
         if ($path && in_array($sourceType, ['git', 'hg'])) {
-            $sourceRef = $package->getSourceReference() ?: $package->getDistReference();
+            $sourceRef = (string) ($package->getSourceReference() ?: $package->getDistReference());
+            // a reference starting with a dash could be parsed as an option by the commands below
+            if (isset($sourceRef[0]) && $sourceRef[0] === '-') {
+                return null;
+            }
             switch ($sourceType) {
                 case 'git':
                     GitUtil::cleanEnv($this->process);
 
-                    $command = GitUtil::buildRevListCommand($this->process, array_merge(['-n1', '--format=%ct', (string) $sourceRef], GitUtil::getNoShowSignatureFlags($this->process)));
+                    $command = GitUtil::buildRevListCommand($this->process, array_merge(['-n1', '--format=%ct', $sourceRef], GitUtil::getNoShowSignatureFlags($this->process)));
                     if (0 === $this->process->execute($command, $output, $path)) {
                         $output = trim(GitUtil::parseRevListOutput($output, $this->process));
                         if (Preg::isMatch('{^\s*\d+\s*$}', $output)) {
@@ -564,7 +610,7 @@ class Locker
                     break;
 
                 case 'hg':
-                    if (0 === $this->process->execute(['hg', 'log', '--template', '{date|hgdate}', '-r', (string) $sourceRef], $output, $path) && Preg::isMatch('{^\s*(\d+)\s*}', $output, $match)) {
+                    if (0 === $this->process->execute(['hg', 'log', '--template', '{date|hgdate}', '-r', $sourceRef], $output, $path) && Preg::isMatch('{^\s*(\d+)\s*}', $output, $match)) {
                         $datetime = new \DateTime('@'.$match[1], new \DateTimeZone('UTC'));
                     }
                     break;
@@ -625,7 +671,7 @@ class Locker
         if ($missingRequirements) {
             $missingRequirementInfo[] = 'This usually happens when composer files are incorrectly merged or the composer.json file is manually edited.';
             $missingRequirementInfo[] = 'Read more about correctly resolving merge conflicts https://getcomposer.org/doc/articles/resolving-merge-conflicts.md';
-            $missingRequirementInfo[] = 'and prefer using the "require" command over editing the composer.json file directly https://getcomposer.org/doc/03-cli.md#require-r';
+            $missingRequirementInfo[] = 'and prefer using the "require" command over editing the composer.json file directly https://getcomposer.org/doc/03-cli.md#require--r';
         }
 
         return $missingRequirementInfo;

@@ -1,0 +1,16 @@
+# Deprecations to ignore when testing; see https://www.drupal.org/node/3285162.
+# GitLab CI appends core's own .deprecation-ignore.txt to this file.
+
+# Symfony's DebugClassLoader asks for native return types on methods that
+# extend core classes. Adding them to these non-final classes would break any
+# subclass that overrides those methods, so they wait for a major release.
+%Method "[^"]+::[^"]+\(\)" might add "[^"]+" as a native return type declaration in the future\. Do the same in (?:implementation|child class) "Drupal\\autologout\\[^"]+" now to avoid errors or add an explicit @return annotation to suppress this message%
+
+# Drupal 12 removed migrate_drupal. 2.x keeps the Drupal 6 and 7 migration
+# source for Drupal 10 and 11, where its parent class is deprecated.
+%Class "Drupal\\migrate_drupal\\Plugin\\migrate\\source\\DrupalSqlBase" as extended by "Drupal\\autologout\\[^"]+" is deprecated in drupal:11\.3\.0%
+
+# autologout.module still holds procedural hooks and helper functions, which
+# must move to classes before Drupal 13. Other code calls the helpers, so the
+# conversion waits for the next major version of this module.
+%Code in autologout\.module is deprecated in drupal:11\.5\.0 and must be converted before drupal:13\.0\.0%

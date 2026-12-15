@@ -10,3 +10,7 @@ services:
   entity_embed.builder:
     class: Drupal\entity_embed\EntityEmbedBuilder
     arguments: ['@module_handler', '@plugin.manager.entity_embed.display']
+
+  # Hooks (for Drupal 10):
+  Drupal\entity_embed\Hook\EntityEmbedHooks:
+    autowire: true

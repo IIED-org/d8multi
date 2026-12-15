@@ -6,7 +6,6 @@
  */
 
 // cspell:ignore whitelisted
-
 use Drupal\Core\Database\Database;
 
 $connection = Database::getConnection();

@@ -1,0 +1,23 @@
+# The gitlab_templates default (assets/phpstan.neon), plus what this module
+# needs.
+parameters:
+  level: 0
+  fileExtensions:
+    - php
+    - module
+    - inc
+    - install
+    - theme
+    - profile
+  reportUnmatchedIgnoredErrors: false
+  ignoreErrors:
+    # new static() is a best practice in Drupal, so we cannot fix that.
+    - "#^Unsafe usage of new static#"
+    # Injecting these services would change the constructors of the plugin
+    # base classes, which sites extend; that is a break for a later major.
+    - identifier: globalDrupalDependencyInjection.useDependencyInjection
+    # The base manager takes no cache bin of its own: each manager that
+    # extends it sets one (BootstrapLayoutsManager, BootstrapLayoutsUpdateManager).
+    -
+      identifier: pluginManagerSetsCacheBackend.missingCacheBackend
+      path: src/BootstrapLayoutsPluginManager.php
