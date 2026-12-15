@@ -12,7 +12,7 @@ dependencies:
     - field_layout
     - layout_discovery
     - svg_image
-    - text
+    - text_with_summary
 third_party_settings:
   field_layout:
     id: layout_onecol

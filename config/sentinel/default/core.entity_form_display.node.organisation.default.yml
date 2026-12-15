@@ -9,10 +9,10 @@ dependencies:
     - node.type.organisation
   module:
     - field_layout
-    - image
     - layout_discovery
     - path
-    - text
+    - svg_image
+    - text_with_summary
 third_party_settings:
   field_layout:
     id: layout_onecol

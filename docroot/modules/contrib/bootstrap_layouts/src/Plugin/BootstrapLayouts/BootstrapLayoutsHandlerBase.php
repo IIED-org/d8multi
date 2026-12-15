@@ -7,7 +7,7 @@ use Drupal\Core\Plugin\PluginBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * Class BootstrapLayoutsHandlerBase
+ * Base class for the handlers that find layouts stored by other modules.
  */
 abstract class BootstrapLayoutsHandlerBase extends PluginBase implements BootstrapLayoutsHandlerInterface {
 
@@ -40,7 +40,7 @@ abstract class BootstrapLayoutsHandlerBase extends PluginBase implements Bootstr
    * {@inheritdoc}
    */
   public function getLabel() {
-    return isset($this->pluginDefinition['label']) ? $this->pluginDefinition['label'] : $this->getPluginId();
+    return $this->pluginDefinition['label'] ?? $this->getPluginId();
   }
 
   /**

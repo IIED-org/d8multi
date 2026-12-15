@@ -6,7 +6,7 @@ use Drupal\bootstrap_layouts\BootstrapLayout;
 use Drupal\bootstrap_layouts\Plugin\BootstrapLayouts\BootstrapLayoutsUpdateBase;
 
 /**
- * Bootstrap Layouts Update 8401
+ * Bootstrap Layouts Update 8401.
  *
  * Upgrade existing Bootstrap Layout instances.
  *

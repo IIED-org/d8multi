@@ -1,0 +1,23 @@
+parameters:
+  level: 0
+  fileExtensions:
+    - php
+    - module
+    - inc
+    - install
+    - theme
+    - profile
+  reportUnmatchedIgnoredErrors: false
+  ignoreErrors:
+    # new static() is a best practice in Drupal, so we cannot fix that.
+    - "#^Unsafe usage of new static#"
+    # Marks the .module file as converted to classes. The attribute was added
+    # in Drupal 11.5; older versions never read it.
+    -
+      message: '#^Attribute class Drupal\\Core\\Hook\\Attribute\\ExtensionFileIsConverted does not exist\.$#'
+      path: username_enumeration_prevention.module
+    # Hook and PHPUnit attributes, and the RequirementSeverity enum, do not
+    # exist on Drupal 10, which never reads them.
+    - '#^Attribute class Drupal\\Core\\Hook\\Attribute\\(Hook|LegacyHook|LegacyRequirementsHook) does not exist\.$#'
+    - '#^Attribute class PHPUnit\\Framework\\Attributes\\(CoversClass|DataProvider|Group|IgnoreDeprecations|RunTestsInSeparateProcesses) does not exist\.$#'
+    - '#Drupal\\Core\\Extension\\Requirement\\RequirementSeverity#'

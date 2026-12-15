@@ -1,12 +1,7 @@
 uuid: 4fad6c6c-d568-4a3e-86ae-82f3fbc89a46
 langcode: en
 status: open
-dependencies:
-  module:
-    - honeypot
-third_party_settings:
-  honeypot:
-    honeypot: true
+dependencies: {  }
 weight: 0
 open: null
 close: null

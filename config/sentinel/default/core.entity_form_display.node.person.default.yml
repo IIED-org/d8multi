@@ -15,11 +15,11 @@ dependencies:
     - node.type.person
   module:
     - field_layout
-    - image
     - layout_discovery
     - link
     - path
-    - text
+    - svg_image
+    - text_with_summary
 third_party_settings:
   field_layout:
     id: layout_onecol

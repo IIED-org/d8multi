@@ -8,7 +8,7 @@ use Drupal\Component\Plugin\PluginInspectionInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 
 /**
- * Interface BootstrapLayoutsHandlerInterface
+ * Defines the interface for the handlers that find stored layouts.
  */
 interface BootstrapLayoutsHandlerInterface extends ContainerFactoryPluginInterface, DerivativeInspectionInterface, PluginInspectionInterface {
 

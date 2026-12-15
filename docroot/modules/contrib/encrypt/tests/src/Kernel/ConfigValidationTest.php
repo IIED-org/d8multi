@@ -9,6 +9,7 @@ use Drupal\encrypt\Entity\EncryptionProfile;
 use Drupal\key\Entity\Key;
 use Drupal\KernelTests\KernelTestBase;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Validates that all encrypt config fully validates.
@@ -19,6 +20,7 @@ use PHPUnit\Framework\Attributes\Group;
  * @group encrypt
  */
 #[Group('encrypt')]
+#[RunTestsInSeparateProcesses]
 class ConfigValidationTest extends KernelTestBase {
 
   /**

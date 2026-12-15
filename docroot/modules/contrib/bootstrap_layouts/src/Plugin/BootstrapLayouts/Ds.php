@@ -23,7 +23,7 @@ class Ds extends BootstrapLayoutsHandlerBase {
         $id = $info['layout']['id'];
         $regions = $info['regions'];
         $settings = $info['layout']['settings'];
-        $path = isset($info['layout']['path']) ? $info['layout']['path'] : '';
+        $path = $info['layout']['path'] ?? '';
         $layouts[$entity_id] = new BootstrapLayout($id, $regions, $settings, $path);
       }
     }

@@ -1,6 +1,14 @@
 services:
   username_enumeration_prevention.user_route_subscriber:
     class: Drupal\username_enumeration_prevention\UserRouteEventSubscriber
-    arguments: ['@router.route_provider', '@entity_type.manager', '@cache.default']
+    arguments: ['@router.route_provider', '@entity_type.manager', '@cache.default', '@redirect.destination', '@url_generator']
     tags:
       - name: event_subscriber
+
+  Drupal\username_enumeration_prevention\Hook\UsernameEnumerationPreventionHooks:
+    class: Drupal\username_enumeration_prevention\Hook\UsernameEnumerationPreventionHooks
+    autowire: true
+
+  Drupal\username_enumeration_prevention\Hook\UsernameEnumerationPreventionRequirementsHooks:
+    class: Drupal\username_enumeration_prevention\Hook\UsernameEnumerationPreventionRequirementsHooks
+    autowire: true

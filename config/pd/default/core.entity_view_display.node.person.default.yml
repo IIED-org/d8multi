@@ -19,7 +19,7 @@ dependencies:
     - link
     - options
     - svg_image
-    - text
+    - text_with_summary
     - user
 id: node.person.default
 targetEntityType: node
@@ -74,8 +74,8 @@ content:
       image_loading:
         attribute: lazy
       svg_attributes:
-        width: ''
-        height: ''
+        width: null
+        height: null
       svg_render_as_image: true
     third_party_settings:
       ds:

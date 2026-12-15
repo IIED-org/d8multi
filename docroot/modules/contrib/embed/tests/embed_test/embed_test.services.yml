@@ -1,0 +1,4 @@
+services:
+  # Hooks (for Drupal 10):
+  Drupal\embed_test\Hook\EmbedTestHooks:
+    autowire: true

@@ -125,19 +125,13 @@ trait SearchApiFieldTrait {
   protected $typedDataManager;
 
   /**
-   * The entity type manager.
-   *
-   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
-   */
-  protected $entityTypeManager;
-
-  /**
    * Static cache for whether the number of displayed values should be limited.
    *
    * @var bool
    *
    * @see shouldLimitValues()
    */
+  // phpcs:ignore Drupal.NamingConventions.ValidVariableName.LowerCamelName
   public $limit_values;
 
   /**
@@ -147,7 +141,7 @@ trait SearchApiFieldTrait {
    *   The typed data manager.
    */
   public function getTypedDataManager() {
-    return $this->typedDataManager ?: \Drupal::service('typed_data_manager');
+    return $this->typedDataManager ?: \Drupal::typedDataManager();
   }
 
   /**
@@ -170,7 +164,7 @@ trait SearchApiFieldTrait {
    *   The entity type manager.
    */
   public function getEntityTypeManager() {
-    return $this->entityTypeManager ?: \Drupal::entityTypeManager();
+    return $this->entityTypeManager ?? \Drupal::entityTypeManager();
   }
 
   /**
@@ -182,7 +176,9 @@ trait SearchApiFieldTrait {
    * @return $this
    */
   public function setEntityTypeManager(EntityTypeManagerInterface $entity_type_manager) {
-    $this->entityTypeManager = $entity_type_manager;
+    if (property_exists($this, 'entityTypeManager')) {
+      $this->entityTypeManager = $entity_type_manager;
+    }
     return $this;
   }
 
@@ -193,7 +189,7 @@ trait SearchApiFieldTrait {
    *   The fields helper.
    */
   public function getFieldsHelper() {
-    return $this->fieldsHelper ?: \Drupal::service('search_api.fields_helper');
+    return $this->fieldsHelper ?: \Drupal::getContainer()->get('search_api.fields_helper');
   }
 
   /**
@@ -412,7 +408,7 @@ trait SearchApiFieldTrait {
       $field_id = $this->definition['search_api field'];
     }
     $this->addRetrievedProperty($combined_property_path, $field_id);
-    if ($this->options['link_to_item']) {
+    if (!empty($this->options['link_to_item'])) {
       // @todo We don't actually know which object we need, might be from this
       //   property or any of its parents – depending where the closest entity
       //   ancestor is. To be 100% accurate, we'd have to somehow already
@@ -1279,7 +1275,7 @@ trait SearchApiFieldTrait {
           'value' => $value,
         ];
 
-        if ($this->options['link_to_item']) {
+        if (!empty($this->options['link_to_item'])) {
           $item['make_link'] = TRUE;
           $item['url'] = $this->getItemUrl($values, $i);
         }

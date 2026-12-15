@@ -9,12 +9,14 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Test that user can remain logged in by confirming they are still active.
+ *
+ * @group autologout
  */
 #[Group('autologout')]
 #[RunTestsInSeparateProcesses]
 class AutologoutStayLoggedInTest extends WebDriverTestBase {
 
-  const MODAL_SELECTOR = 'div[aria-describedby=autologout-confirm]';
+  const MODAL_SELECTOR = 'div[aria-describedby="autologout-confirm"]';
 
   /**
    * {@inheritdoc}
@@ -48,26 +50,48 @@ class AutologoutStayLoggedInTest extends WebDriverTestBase {
 
   /**
    * Check that the user remains logged in after confirming multiple times.
+   *
+   * Regression test for timers accumulating each time the dialog is
+   * confirmed, which eventually logged the user out despite clicking "Yes".
+   *
+   * @see https://www.drupal.org/project/autologout/issues/3580664
    */
   public function testStayLoggedInMultipleTimes(): void {
-    // The current active reset timer is hard coded to 30 seconds - which means
-    // we must wait a total of a minute to be able to test the confirm button
-    // multiple times.
-    $this->markTestSkipped('Test is unreasonably slow due to the need to wait for a 30 second activity reset timer.');
-
     $session = $this->assertSession();
-    $this->drupalGet('node');
+    $this->drupalGet('user');
 
     // The user confirms they want to stay logged in a number of times.
     for ($i = 0; $i < 3; $i++) {
-      // The timeout currently accounts for the 30-second activity reset timer.
-      $dialog = $session->waitForElement('css', self::MODAL_SELECTOR, 35000);
-      $session->buttonExists('Yes', $dialog)->click();
+      $dialog = $session->waitForElement('css', self::MODAL_SELECTOR, 10000);
+      $this->assertNotNull($dialog, sprintf('Dialog %d was not shown.', $i + 1));
+      $this->clickYes();
       $session->waitForElementRemoved('css', self::MODAL_SELECTOR);
 
       // Check we are still logged in.
       self::assertTrue($this->drupalUserIsLoggedIn($this->authenticatedUser));
     }
+
+    // Let the last confirmation run past the padding, so any orphaned logout
+    // timer has had the chance to fire.
+    $this->getSession()->wait(3000);
+    self::assertTrue($this->drupalUserIsLoggedIn($this->authenticatedUser));
+  }
+
+  /**
+   * Clicks the "Yes" button of the autologout dialog.
+   *
+   * A WebDriver click moves the pointer, and the resulting mousemove event
+   * counts as activity for the next 30 seconds, during which the dialog is not
+   * shown again. A DOM click confirms the dialog without generating activity.
+   */
+  protected function clickYes(): void {
+    // Give the dialog time to finish positioning before it is closed.
+    $this->getSession()->wait(500);
+    $this->getSession()->executeScript(<<<JS
+      Array.from(document.querySelectorAll('div[aria-describedby="autologout-confirm"] .ui-dialog-buttonpane button'))
+        .find((button) => button.textContent.trim() === 'Yes')
+        .click();
+      JS);
   }
 
 }

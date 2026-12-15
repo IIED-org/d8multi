@@ -7,6 +7,7 @@ use Drupal\Component\Utility\DeprecationHelper;
 use Drupal\Component\Utility\Html;
 use Drupal\Core\Entity\Entity\EntityFormDisplay;
 use Drupal\Core\Field\FieldStorageDefinitionInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\filter\FilterFormatRepositoryInterface;
@@ -20,6 +21,7 @@ use Drupal\search_api\Utility\Utility;
 use Drupal\search_api_test\Plugin\search_api\tracker\TestTracker;
 use Drupal\search_api_test\PluginTestTrait;
 use Drupal\Tests\search_api\Kernel\PostRequestIndexingTrait;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -28,6 +30,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group search_api
  */
 #[RunTestsInSeparateProcesses]
+#[Group('search_api')]
 class IntegrationTest extends SearchApiBrowserTestBase {
 
   use PluginTestTrait;
@@ -35,10 +38,8 @@ class IntegrationTest extends SearchApiBrowserTestBase {
 
   /**
    * An admin user used for this test.
-   *
-   * @var \Drupal\Core\Session\AccountInterface
    */
-  protected $adminUser2;
+  protected AccountInterface $adminUser2;
 
   /**
    * The ID of the backend plugin used for the test server.
@@ -49,17 +50,8 @@ class IntegrationTest extends SearchApiBrowserTestBase {
 
   /**
    * The ID of the search server used for this test.
-   *
-   * @var string
    */
-  protected $serverId;
-
-  /**
-   * A storage instance for indexes.
-   *
-   * @var \Drupal\Core\Entity\EntityStorageInterface
-   */
-  protected $indexStorage;
+  protected string $serverId;
 
   /**
    * {@inheritdoc}
@@ -79,7 +71,6 @@ class IntegrationTest extends SearchApiBrowserTestBase {
    */
   public function setUp(): void {
     parent::setUp();
-    $this->indexStorage = \Drupal::entityTypeManager()->getStorage('search_api_index');
 
     $permissions = [
       'administer search_api',
@@ -98,7 +89,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests various operations via the Search API's admin UI.
    */
-  public function testFramework() {
+  public function testFramework(): void {
     $this->createServer();
     $this->createServerDuplicate();
     $this->checkServerAvailability();
@@ -142,7 +133,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
    * without messing with the other index. This test also makes sure that the
    * server also has an integer as id/label.
    */
-  public function testIntegerIndex() {
+  public function testIntegerIndex(): void {
     Server::create([
       'id' => 456,
       'name' => 789,
@@ -208,7 +199,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
    * @param string $server_id
    *   The ID of the server to create.
    */
-  protected function createServer($server_id = '_test_server') {
+  protected function createServer(string $server_id = '_test_server'): void {
     $this->serverId = $server_id;
     $server_name = 'Search API &{}<>! Server';
     $server_description = 'A >server< used for testing &.';
@@ -259,7 +250,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
    * @param array $edit
    *   The common server form values so far.
    */
-  protected function configureBackendAndSave(array $edit) {
+  protected function configureBackendAndSave(array $edit): void {
     // Nothing to configure here for the test backend.
     $this->submitForm($edit, 'Save');
   }
@@ -267,7 +258,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests creating a search server with an existing machine name.
    */
-  protected function createServerDuplicate() {
+  protected function createServerDuplicate(): void {
     $server_add_page = 'admin/config/search/search-api/add-server';
     $this->drupalGet($server_add_page);
 
@@ -285,7 +276,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests creating a search index via the UI.
    */
-  protected function createIndex() {
+  protected function createIndex(): void {
     $settings_path = 'admin/config/search/search-api/add-index';
     $this->indexId = 'test_index';
     // cspell:disable-next-line
@@ -372,8 +363,8 @@ class IntegrationTest extends SearchApiBrowserTestBase {
 
     $this->submitForm([], 'Save and add fields');
     $this->assertSession()->pageTextContains('The index was successfully saved.');
-    $this->indexStorage->resetCache([$index2_id]);
-    $index = $this->indexStorage->load($index2_id);
+    \Drupal::entityTypeManager()->getStorage('search_api_index')->resetCache([$index2_id]);
+    $index = \Drupal::entityTypeManager()->getStorage('search_api_index')->load($index2_id);
     $this->assertSession()->addressEquals($index->toUrl('add-fields'));
 
     $this->drupalGet('admin/config/search/search-api');
@@ -384,7 +375,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests creating a search index with an existing machine name.
    */
-  protected function createIndexDuplicate() {
+  protected function createIndexDuplicate(): void {
     $index_add_page = 'admin/config/search/search-api/add-index';
     $this->drupalGet($index_add_page);
 
@@ -415,13 +406,19 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests whether editing a server works correctly.
    */
-  protected function editServer() {
+  protected function editServer(): void {
     $path = 'admin/config/search/search-api/server/' . $this->serverId . '/edit';
     $this->drupalGet($path);
 
     // Check if it's possible to change the machine name.
-    $elements = $this->xpath('//form[@id="search-api-server-edit-form"]/div[contains(@class, "form-item-id")]/input[@disabled]');
-    $this->assertEquals(1, count($elements), 'Machine name cannot be changed.');
+    $xpath = '//form[@id="search-api-server-edit-form"]/div[contains(@class, "form-item-id")]/input[@disabled]';
+    $elements = DeprecationHelper::backwardsCompatibleCall(
+      \Drupal::VERSION,
+      '12.0.0',
+      fn () => $this->getNodeElementsByXpath($xpath),
+      fn () => $this->xpath($xpath),
+    );
+    $this->assertCount(1, $elements, 'Machine name cannot be changed.');
 
     $tracked_items_before = $this->countTrackedItems();
 
@@ -431,7 +428,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
     $this->submitForm($edit, 'Save');
 
     /** @var \Drupal\search_api\IndexInterface $index */
-    $index = $this->indexStorage->load($this->indexId);
+    $index = \Drupal::entityTypeManager()->getStorage('search_api_index')->load($this->indexId);
     $remaining = $index->getTrackerInstance()->getRemainingItemsCount();
     $this->assertEquals(0, $remaining, 'Index was not scheduled for re-indexing when saving its server.');
 
@@ -448,14 +445,20 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests editing a search index via the UI.
    */
-  protected function editIndex() {
+  protected function editIndex(): void {
     $tracked_items = $this->countTrackedItems();
     $edit_path = 'admin/config/search/search-api/index/' . $this->indexId . '/edit';
     $this->drupalGet($edit_path);
 
     // Check if it's possible to change the machine name.
-    $elements = $this->xpath('//form[@id="search-api-index-edit-form"]/div[contains(@class, "form-item-id")]/input[@disabled]');
-    $this->assertEquals(1, count($elements), 'Machine name cannot be changed.');
+    $xpath = '//form[@id="search-api-index-edit-form"]/div[contains(@class, "form-item-id")]/input[@disabled]';
+    $elements = DeprecationHelper::backwardsCompatibleCall(
+      \Drupal::VERSION,
+      '12.0.0',
+      fn () => $this->getNodeElementsByXpath($xpath),
+      fn () => $this->xpath($xpath),
+    );
+    $this->assertCount(1, $elements, 'Machine name cannot be changed.');
 
     // Test the AJAX functionality for configuring the tracker.
     $edit = ['tracker' => 'search_api_test'];
@@ -495,7 +498,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests that an entity without bundles can be used as a datasource.
    */
-  protected function checkUserIndexCreation() {
+  protected function checkUserIndexCreation(): void {
     $edit = [
       'name' => 'IndexName',
       'id' => 'user_index',
@@ -511,12 +514,19 @@ class IntegrationTest extends SearchApiBrowserTestBase {
     $this->assertSession()->statusCodeEquals(200);
     $this->assertSession()->pageTextContains('The index was successfully saved.');
     $this->assertSession()->pageTextContains($edit['name']);
+
+    // The new index has no fields configured, so the "Fields" page should
+    // display empty messages for the datasource and the general section.
+    $this->drupalGet('admin/config/search/search-api/index/user_index/fields');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->pageTextContains('No datasource-independent fields have been added to this index.');
+    $this->assertSession()->pageTextContains('No fields have been added for datasource User.');
   }
 
   /**
    * Tests the server availability.
    */
-  protected function checkServerAvailability() {
+  protected function checkServerAvailability(): void {
     $this->drupalGet('admin/config/search/search-api/server/' . $this->serverId . '/edit');
 
     $this->drupalGet('admin/config/search/search-api');
@@ -536,7 +546,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
    *
    * Will especially test the bundle option of the content entity datasource.
    */
-  protected function checkContentEntityTracking() {
+  protected function checkContentEntityTracking(): void {
     // Initially there should be no tracked items, because there are no nodes.
     $tracked_items = $this->countTrackedItems();
     $this->assertEquals(0, $tracked_items, 'No items are tracked yet.');
@@ -548,7 +558,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
     $format = DeprecationHelper::backwardsCompatibleCall(
       \Drupal::VERSION,
       '11.4.0',
-      fn () => \Drupal::service(FilterFormatRepositoryInterface::class)->getDefaultFormat()->id(),
+      fn () => \Drupal::getContainer()->get(FilterFormatRepositoryInterface::class)->getDefaultFormat()->id(),
       fn () => filter_default_format(),
     );
     $page2 = Node::create([
@@ -715,7 +725,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
    * @return int
    *   The number of tracked items in the test index.
    */
-  protected function countTrackedItems() {
+  protected function countTrackedItems(): int {
     return $this->getIndex()->getTrackerInstance()->getTotalItemsCount();
   }
 
@@ -725,7 +735,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
    * @return int
    *   The number of unindexed items in the test index.
    */
-  protected function countRemainingItems() {
+  protected function countRemainingItems(): int {
     return $this->getIndex()->getTrackerInstance()->getRemainingItemsCount();
   }
 
@@ -735,7 +745,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
    * @return int
    *   The number of items indexed on the server for the test index.
    */
-  protected function countItemsOnServer() {
+  protected function countItemsOnServer(): int {
     $key = 'search_api_test.backend.indexed.' . $this->indexId;
     return count(\Drupal::state()->get($key, []));
   }
@@ -743,7 +753,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Enables all processors.
    */
-  public function enableAllProcessors() {
+  public function enableAllProcessors(): void {
     $this->drupalGet($this->getIndexPath('processors'));
 
     $edit = [
@@ -764,7 +774,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests that field labels are always properly escaped.
    */
-  protected function checkFieldLabels() {
+  protected function checkFieldLabels(): void {
     $content_type_name = '&%@Content()_=';
 
     // Add a new content type with funky chars.
@@ -832,7 +842,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests whether adding fields to the index works correctly.
    */
-  protected function addFieldsToIndex() {
+  protected function addFieldsToIndex(): void {
     // Make sure that hidden properties are not displayed.
     $url_options['query']['datasource'] = '';
     $this->drupalGet($this->getIndexPath('fields/add/nojs'), $url_options);
@@ -964,13 +974,18 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests if the data types table is available and contains correct values.
    */
-  protected function checkDataTypesTable() {
+  protected function checkDataTypesTable(): void {
     $this->drupalGet($this->getIndexPath('fields'));
-    $rows = $this->xpath('//*[@id="search-api-data-types-table"]//table/tbody/tr');
+    $xpath = '//*[@id="search-api-data-types-table"]//table/tbody/tr';
+    $rows = DeprecationHelper::backwardsCompatibleCall(
+      \Drupal::VERSION,
+      '12.0.0',
+      fn () => $this->getNodeElementsByXpath($xpath),
+      fn () => $this->xpath($xpath),
+    );
     $this->assertIsArray($rows);
     $this->assertNotEmpty($rows);
 
-    /** @var \Behat\Mink\Element\NodeElement $row */
     foreach ($rows as $row) {
       $columns = $row->findAll('xpath', '/td');
       $label = $columns[0]->getText();
@@ -1000,7 +1015,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
    * @param string|null $label
    *   (optional) If given, the label to check for in the success message.
    */
-  protected function addField($datasource_id, $property_path, $label = NULL) {
+  protected function addField(?string $datasource_id, string $property_path, ?string $label = NULL): void {
     $path = $this->getIndexPath('fields/add/nojs');
     $url_options = ['query' => ['datasource' => $datasource_id]];
     [$parent_path] = Utility::splitPropertyPath($property_path);
@@ -1025,7 +1040,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests field dependencies.
    */
-  protected function addFieldsWithDependenciesToIndex() {
+  protected function addFieldsWithDependenciesToIndex(): void {
     // Add a new link field.
     FieldStorageConfig::create([
       'field_name' => 'field_link',
@@ -1077,7 +1092,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests whether removing fields on which the index depends works correctly.
    */
-  protected function removeFieldsDependencies() {
+  protected function removeFieldsDependencies(): void {
     // Remove a field and make sure that doing so does not remove the search
     // index.
     $this->drupalGet('admin/structure/types/manage/article/fields/node.article.field_link/delete');
@@ -1103,7 +1118,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
     // some reason \Drupal\Core\Entity\EntityFieldManager::$fieldDefinitions is
     // otherwise not properly reset.
     // The change in question was https://www.drupal.org/node/3537962.
-    $entity_field_manager = \Drupal::service('entity_field.manager');
+    $entity_field_manager = \Drupal::getContainer()->get('entity_field.manager');
     $property = new \ReflectionProperty($entity_field_manager, 'fieldDefinitions');
     $property->setValue($entity_field_manager, NULL);
 
@@ -1122,9 +1137,16 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests whether removing fields from the index works correctly.
    */
-  protected function removeFieldsFromIndex() {
+  protected function removeFieldsFromIndex(): void {
     // Find the "Remove" link for the "body" field.
-    $links = $this->xpath('//a[@data-drupal-selector=:id]', [':id' => 'edit-fields-body-remove']);
+    $xpath = '//a[@data-drupal-selector=:id]';
+    $xpath_args = [':id' => 'edit-fields-body-remove'];
+    $links = DeprecationHelper::backwardsCompatibleCall(
+      \Drupal::VERSION,
+      '12.0.0',
+      fn () => $this->getNodeElementsByXpath($xpath, $xpath_args),
+      fn () => $this->xpath($xpath, $xpath_args),
+    );
     $this->assertNotEmpty($links, 'Found "Remove" link for body field');
     $this->assertIsArray($links);
     $url_target = $this->getAbsoluteUrl($links[0]->getAttribute('href'));
@@ -1140,7 +1162,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests whether unsaved fields changes work correctly.
    */
-  protected function checkUnsavedChanges() {
+  protected function checkUnsavedChanges(): void {
     $this->addField('entity:node', 'changed', 'Changed');
     $this->drupalGet($this->getIndexPath('fields'));
     $this->assertSession()->pageTextContains('You have unsaved changes.');
@@ -1191,7 +1213,14 @@ class IntegrationTest extends SearchApiBrowserTestBase {
     $this->assertArrayNotHasKey('changed', $fields);
 
     // Find the "Remove" link for the "title" field.
-    $links = $this->xpath('//a[@data-drupal-selector=:id]', [':id' => 'edit-fields-title-remove']);
+    $xpath = '//a[@data-drupal-selector=:id]';
+    $xpath_args = [':id' => 'edit-fields-title-remove'];
+    $links = DeprecationHelper::backwardsCompatibleCall(
+      \Drupal::VERSION,
+      '12.0.0',
+      fn () => $this->getNodeElementsByXpath($xpath, $xpath_args),
+      fn () => $this->xpath($xpath, $xpath_args),
+    );
     $this->assertNotEmpty($links, 'Found "Remove" link for title field');
     $this->assertIsArray($links);
     $url_target = $this->getAbsoluteUrl($links[0]->getAttribute('href'));
@@ -1206,7 +1235,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests if non-base fields of referenced entities can be added.
    */
-  protected function checkReferenceFieldsNonBaseFields() {
+  protected function checkReferenceFieldsNonBaseFields(): void {
     // Add a new entity_reference field.
     $field_label = 'reference_field';
     FieldStorageConfig::create([
@@ -1251,7 +1280,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests that configuring a processor works.
    */
-  protected function configureFilter() {
+  protected function configureFilter(): void {
     $edit = [
       'status[ignorecase]' => 1,
       'processors[ignorecase][settings][fields][title]' => 'title',
@@ -1281,7 +1310,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests that the "no values changed" message on the "Processors" tab works.
    */
-  public function configureFilterPage() {
+  public function configureFilterPage(): void {
     $this->drupalGet($this->getIndexPath('processors'));
     $this->submitForm([], 'Save');
     $this->assertSession()->pageTextContains('No values were changed.');
@@ -1290,7 +1319,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests that changing or a processor doesn't always trigger reindexing.
    */
-  protected function checkProcessorChanges() {
+  protected function checkProcessorChanges(): void {
     $edit = [
       'status[ignorecase]' => 1,
       'processors[ignorecase][settings][fields][title]' => 'title',
@@ -1320,7 +1349,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
    * only be the "Indexed" checkbox should be locked, not type and boost. This
    * method verifies this.
    */
-  protected function changeProcessorFieldBoost() {
+  protected function changeProcessorFieldBoost(): void {
     // Add the URL field.
     $this->addField(NULL, 'search_api_url', 'URI');
 
@@ -1348,7 +1377,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
    * The expected behavior is that, when an index is set to "read-only", it
    * keeps tracking but won't index any items.
    */
-  protected function setReadOnly() {
+  protected function setReadOnly(): void {
     $index = $this->getIndex(TRUE);
     $index->reindex();
 
@@ -1410,7 +1439,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
    *
    * When it is enabled again, the items are re-added to the tracker.
    */
-  protected function disableEnableIndex() {
+  protected function disableEnableIndex(): void {
     // Disable the index and check that no items are tracked.
     $settings_path = $this->getIndexPath('edit');
     $edit = [
@@ -1447,7 +1476,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
    * tracker should remove all items from the datasources it no longer needs to
    * handle and add the new ones.
    */
-  protected function changeIndexDatasource() {
+  protected function changeIndexDatasource(): void {
     $index = $this->getIndex(TRUE);
     $index->reindex();
 
@@ -1498,7 +1527,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
    * the index's items should be removed from the previous server and marked as
    * "unindexed" in the tracker.
    */
-  protected function changeIndexServer() {
+  protected function changeIndexServer(): void {
     $node_count = \Drupal::entityQuery('node')
       ->accessCheck(FALSE)
       ->count()
@@ -1539,7 +1568,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests whether indexing via the UI works correctly.
    */
-  protected function checkIndexing() {
+  protected function checkIndexing(): void {
     $node = $this->drupalCreateNode(['type' => 'article']);
     $this->drupalCreateNode(['type' => 'article']);
     $this->drupalCreateNode(['type' => 'article']);
@@ -1621,7 +1650,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests the various actions on the index status form.
    */
-  protected function checkIndexActions() {
+  protected function checkIndexActions(): void {
     $assert_session = $this->assertSession();
     $index = $this->getIndex();
     $tracker = $index->getTrackerInstance();
@@ -1681,7 +1710,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
   /**
    * Tests deleting a search server via the UI.
    */
-  protected function deleteServer() {
+  protected function deleteServer(): void {
     $server = Server::load($this->serverId);
 
     // Load confirmation form.
@@ -1697,9 +1726,9 @@ class IntegrationTest extends SearchApiBrowserTestBase {
     $this->assertSession()->addressEquals('admin/config/search/search-api');
 
     // Confirm that the index hasn't been deleted.
-    $this->indexStorage->resetCache([$this->indexId]);
+    \Drupal::entityTypeManager()->getStorage('search_api_index')->resetCache([$this->indexId]);
     /** @var \Drupal\search_api\IndexInterface $index */
-    $index = $this->indexStorage->load($this->indexId);
+    $index = \Drupal::entityTypeManager()->getStorage('search_api_index')->load($this->indexId);
     $this->assertInstanceOf(IndexInterface::class, $index, 'The index associated with the server was not deleted.');
     $this->assertFalse($index->status(), 'The index associated with the server was disabled.');
     $this->assertNull($index->getServerId(), 'The index was removed from the server.');
@@ -1714,11 +1743,11 @@ class IntegrationTest extends SearchApiBrowserTestBase {
    * @return \Drupal\search_api\IndexInterface
    *   The test index.
    */
-  protected function getIndex($reset = FALSE) {
+  protected function getIndex(bool $reset = FALSE): IndexInterface {
     if ($reset) {
-      $this->indexStorage->resetCache([$this->indexId]);
+      \Drupal::entityTypeManager()->getStorage('search_api_index')->resetCache([$this->indexId]);
     }
-    return $this->indexStorage->load($this->indexId);
+    return \Drupal::entityTypeManager()->getStorage('search_api_index')->load($this->indexId);
   }
 
   /**
@@ -1727,7 +1756,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
    * @return int
    *   The number of successfully indexed items.
    */
-  protected function indexItems() {
+  protected function indexItems(): int {
     /** @var \Drupal\search_api\IndexInterface $index */
     $index = Index::load($this->indexId);
     return $index->indexItems();
@@ -1742,7 +1771,7 @@ class IntegrationTest extends SearchApiBrowserTestBase {
    * @param string $string
    *   The raw string to check for.
    */
-  protected function assertHtmlEscaped($string) {
+  protected function assertHtmlEscaped($string): void {
     $this->assertSession()->responseContains(Html::escape($string));
     $this->assertSession()->responseNotContains(Html::escape(Html::escape($string)));
     $this->assertSession()->responseNotContains($string);

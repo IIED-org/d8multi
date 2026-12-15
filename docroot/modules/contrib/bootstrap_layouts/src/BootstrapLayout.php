@@ -6,7 +6,7 @@ use Drupal\Component\Utility\DiffArray;
 use Drupal\Component\Utility\NestedArray;
 
 /**
- * Class BootstrapLayout.
+ * Wraps a stored layout and its settings.
  */
 class BootstrapLayout {
 
@@ -60,6 +60,7 @@ class BootstrapLayout {
    * Retrieves the layout identifier.
    *
    * @return string
+   *   The layout identifier.
    */
   public function getId() {
     return $this->data['id'];
@@ -69,6 +70,7 @@ class BootstrapLayout {
    * Retrieves the path to the layout, may not be set.
    *
    * @return string|null
+   *   The path to the layout, or NULL when it is not set.
    */
   public function getPath() {
     return $this->data['path'];
@@ -86,7 +88,7 @@ class BootstrapLayout {
    *   The layout region value or $default_value if it does not exist.
    */
   public function getRegion($name, $default_value = NULL) {
-    return isset($this->data['regions'][$name]) ? $this->data['regions'][$name] : $default_value;
+    return $this->data['regions'][$name] ?? $default_value;
   }
 
   /**
@@ -114,7 +116,7 @@ class BootstrapLayout {
   public function getSetting($name, $default_value = NULL) {
     $parts = explode('.', $name);
     if (count($parts) === 1) {
-      return isset($this->data['settings'][$name]) ? $this->data['settings'][$name] : $default_value;
+      return $this->data['settings'][$name] ?? $default_value;
     }
     $value = NestedArray::getValue($this->data['settings'], $parts, $key_exists);
     return $key_exists ? $value : $default_value;
@@ -167,7 +169,8 @@ class BootstrapLayout {
    * @param string $path
    *   The path to the layout.
    *
-   * @return string|null
+   * @return $this
+   *   The layout, for chaining.
    */
   public function setPath($path) {
     $this->data['path'] = $path;
@@ -223,7 +226,7 @@ class BootstrapLayout {
    *   The region that was removed.
    */
   public function unsetRegion($name) {
-    $old = isset($this->data['regions'][$name]) ? $this->data['regions'][$name] : NULL;
+    $old = $this->data['regions'][$name] ?? NULL;
     unset($this->data['regions'][$name]);
     return $old;
   }
@@ -238,7 +241,7 @@ class BootstrapLayout {
    *   The setting that was removed.
    */
   public function unsetSetting($name) {
-    $old = isset($this->data['settings'][$name]) ? $this->data['settings'][$name] : NULL;
+    $old = $this->data['settings'][$name] ?? NULL;
     unset($this->data['settings'][$name]);
     return $old;
   }

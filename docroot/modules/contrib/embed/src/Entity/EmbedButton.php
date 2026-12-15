@@ -2,16 +2,25 @@
 
 namespace Drupal\embed\Entity;
 
-use Drupal\Component\Utility\DeprecationHelper;
 use Drupal\Component\Utility\UrlHelper;
 use Drupal\Core\Config\Entity\ConfigEntityBase;
+use Drupal\Core\Entity\Attribute\ConfigEntityType;
+use Drupal\Core\Entity\EntityDeleteForm;
 use Drupal\Core\File\FileExists;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\embed\EmbedButtonInterface;
+use Drupal\embed\EmbedButtonListBuilder;
+use Drupal\embed\Form\EmbedButtonForm;
 
 /**
  * Defines the EmbedButton entity.
+ *
+ * Drupal core before 11.1 reads the annotation, and later versions the
+ * attribute.
+ *
+ * @todo Remove the annotation once the module requires Drupal 11.1.
  *
  * @ConfigEntityType(
  *   id = "embed_button",
@@ -45,6 +54,37 @@ use Drupal\embed\EmbedButtonInterface;
  *   }
  * )
  */
+#[ConfigEntityType(
+  id: 'embed_button',
+  label: new TranslatableMarkup('Embed button'),
+  config_prefix: 'button',
+  entity_keys: [
+    'id' => 'id',
+    'label' => 'label',
+  ],
+  handlers: [
+    'form' => [
+      'add' => EmbedButtonForm::class,
+      'edit' => EmbedButtonForm::class,
+      'delete' => EntityDeleteForm::class,
+    ],
+    'list_builder' => EmbedButtonListBuilder::class,
+  ],
+  links: [
+    'edit-form' => '/admin/config/content/embed/button/manage/{embed_button}',
+    'delete-form' => '/admin/config/content/embed/button/manage/{embed_button}/delete',
+    'collection' => '/admin/config/content/embed',
+  ],
+  admin_permission: 'administer embed buttons',
+  config_export: [
+    'label',
+    'id',
+    'type_id',
+    'type_settings',
+    'icon',
+    'icon_uuid',
+  ],
+)]
 class EmbedButton extends ConfigEntityBase implements EmbedButtonInterface {
 
   use StringTranslationTrait;
@@ -135,8 +175,13 @@ class EmbedButton extends ConfigEntityBase implements EmbedButtonInterface {
         static::convertEncodedDataToImage($this->icon);
       }
     }
+    elseif ($plugin = $this->getTypePlugin()) {
+      $uri = $plugin->getDefaultIconUrl();
+    }
     else {
-      $uri = $this->getTypePlugin()->getDefaultIconUrl();
+      // A button without an embed type, e.g. from imported config, has no
+      // default icon.
+      return '';
     }
 
     $file_generator = $this->fileUrlGenerator();
@@ -146,6 +191,8 @@ class EmbedButton extends ConfigEntityBase implements EmbedButtonInterface {
 
   /**
    * {@inheritdoc}
+   *
+   * @return $this
    */
   public function calculateDependencies() {
     parent::calculateDependencies();
@@ -153,9 +200,8 @@ class EmbedButton extends ConfigEntityBase implements EmbedButtonInterface {
     // Gather the dependencies of the embed type plugin.
     if ($plugin = $this->getTypePlugin()) {
       $this->calculatePluginDependencies($plugin);
-      return $this->dependencies;
     }
-    return NULL;
+    return $this;
   }
 
   /**
@@ -214,14 +260,7 @@ class EmbedButton extends ConfigEntityBase implements EmbedButtonInterface {
       /** @var \Drupal\Core\File\FileSystemInterface $filesystem */
       $fileSystem = \Drupal::service('file_system');
       $fileSystem->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
-      $fileExists = DeprecationHelper::backwardsCompatibleCall(
-        currentVersion: \Drupal::VERSION,
-        deprecatedVersion: '10.3',
-        currentCallable: fn() => FileExists::Replace,
-        deprecatedCallable: fn() => FileSystemInterface::EXISTS_REPLACE,
-      );
-
-      $fileSystem->saveData(base64_decode($data['data']), $data['uri'], $fileExists);
+      $fileSystem->saveData(base64_decode($data['data']), $data['uri'], FileExists::Replace);
     }
     return $data['uri'];
   }

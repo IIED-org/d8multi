@@ -2,24 +2,26 @@
 
 namespace Drupal\autologout\Plugin\Block;
 
+use Drupal\Core\Block\Attribute\Block;
 use Drupal\Core\Block\BlockBase;
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Config\Config;
 use Drupal\Core\Datetime\DateFormatterInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Form\FormBuilder;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\autologout\AutologoutManager;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Provides an 'Automated Logout info' block.
- *
- * @Block(
- *   id = "autologout_warning_block",
- *   admin_label = @Translation("Automated logout info"),
- *   category = @Translation("User"),
- * )
  */
+#[Block(
+  id: 'autologout_warning_block',
+  admin_label: new TranslatableMarkup('Automated logout info'),
+  category: new TranslatableMarkup('User'),
+)]
 class AutologoutWarningBlock extends BlockBase implements ContainerFactoryPluginInterface {
 
   /**
@@ -138,12 +140,15 @@ class AutologoutWarningBlock extends BlockBase implements ContainerFactoryPlugin
     return [
       '#type' => 'markup',
       '#markup' => $markup,
-      '#cache' => [
-        'tags' => [
-          'config:autologout.settings',
-        ],
-      ],
     ];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getCacheTags() {
+    // The output depends on the settings even when the block is empty.
+    return Cache::mergeTags(parent::getCacheTags(), $this->autoLogoutSettings->getCacheTags());
   }
 
 }

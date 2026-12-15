@@ -7,7 +7,17 @@ use Drupal\bootstrap_layouts\BootstrapLayoutsManager;
 use Drupal\Core\Plugin\PluginBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
+/**
+ * Base class for Bootstrap Layouts update plugins.
+ */
 class BootstrapLayoutsUpdateBase extends PluginBase implements BootstrapLayoutsUpdateInterface {
+
+  /**
+   * The dependency injection container.
+   *
+   * @var \Symfony\Component\DependencyInjection\ContainerInterface
+   */
+  protected $container;
 
   /**
    * The path to the provider.
@@ -24,7 +34,7 @@ class BootstrapLayoutsUpdateBase extends PluginBase implements BootstrapLayoutsU
     if (!isset($container)) {
       $container = \Drupal::getContainer();
     }
-    $this->setContainer($container);
+    $this->container = $container;
 
     // Retrieve the path to provider.
     $this->path = \Drupal::service('extension.list.module')->getPath($this->pluginDefinition['provider']) ?: \Drupal::service('extension.list.theme')->getPath($this->pluginDefinition['provider']);

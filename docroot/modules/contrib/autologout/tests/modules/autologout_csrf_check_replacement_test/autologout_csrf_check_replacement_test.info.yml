@@ -1,0 +1,12 @@
+name: 'Autologout CSRF access check replacement test'
+type: module
+description: 'Replaces the core CSRF access check service with an unrelated class, as the Flag module does.'
+package: Testing
+hidden: true
+dependencies:
+  - autologout:autologout
+
+# Information added by Drupal.org packaging script on 2026-11-21
+version: '2.0.5'
+project: 'autologout'
+datestamp: 1795287255

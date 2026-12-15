@@ -6,12 +6,16 @@ use Drupal\Core\Config\Config;
 use Drupal\Core\Url;
 use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
 use Drupal\user\Entity\User;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests that user is redirected to its own profile.
  *
  * @group Autologout
  */
+#[Group('Autologout')]
+#[RunTestsInSeparateProcesses]
 class UserDestinationLogoutTest extends WebDriverTestBase {
   /**
    * Modules to enable.

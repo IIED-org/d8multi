@@ -1,12 +1,20 @@
 services:
+  _defaults:
+    autowire: true
+
   autologout_event_subscriber:
     class: Drupal\autologout\EventSubscriber\AutologoutSubscriber
     tags:
       - {name: event_subscriber}
-    arguments: ['@autologout.manager', '@current_user', '@config.factory','@theme.manager','@datetime.time', '@request_stack', '@language_manager']
+  Drupal\autologout\EventSubscriber\AutologoutSubscriber: '@autologout_event_subscriber'
 
   autologout.manager:
     class: Drupal\autologout\AutologoutManager
     tags:
       - {name: autologout_manager}
-    arguments: ['@module_handler', '@config.factory', '@messenger', '@current_user', '@logger.factory', '@session_manager', '@user.data', '@datetime.time', '@entity_type.manager', '@request_stack']
+  Drupal\autologout\AutologoutManagerInterface: '@autologout.manager'
+
+  autologout.access_check.alt_logout:
+    class: Drupal\autologout\Access\AltLogoutAccessCheck
+    tags:
+      - { name: access_check, applies_to: _autologout_alt_logout_access, needs_incoming_request: TRUE }

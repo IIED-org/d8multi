@@ -2,10 +2,10 @@ name: Automated Logout
 type: module
 description: 'Adds automated timed logout.'
 package: Security
-core_version_requirement: ^9.2 || ^10 || ^11
+core_version_requirement: ^10.3 || ^11 || ^12
 configure: autologout.set_admin
 
-# Information added by Drupal.org packaging script on 2026-05-17
-version: '2.0.3'
+# Information added by Drupal.org packaging script on 2026-11-21
+version: '2.0.5'
 project: 'autologout'
-datestamp: 1778985847
+datestamp: 1795287255

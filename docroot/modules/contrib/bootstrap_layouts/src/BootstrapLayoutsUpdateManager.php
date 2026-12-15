@@ -8,6 +8,9 @@ use Drupal\Core\Extension\ThemeHandlerInterface;
 use Drupal\Core\Theme\ThemeManagerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
+/**
+ * Manages the Bootstrap Layouts update plugins.
+ */
 class BootstrapLayoutsUpdateManager extends BootstrapLayoutsPluginManager {
 
   /**

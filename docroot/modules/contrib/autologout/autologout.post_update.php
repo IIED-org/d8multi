@@ -36,7 +36,7 @@ function autologout_post_update_8014() {
     $config->set('modal_width', 450);
   }
 
-  $config->save(TRUE);
+  $config->save();
 
   // Issue #3101732: Flush caches due to service signature changes.
   drupal_flush_all_caches();
@@ -52,7 +52,7 @@ function autologout_post_update_9001() {
   $includeDestination = $config->get('include_destination');
   if (!$includeDestination) {
     $config->set('include_destination', TRUE);
-    $config->save(TRUE);
+    $config->save();
   }
 }
 
@@ -67,7 +67,7 @@ function autologout_post_update_9502(&$sandbox) {
   if ($message === 'Your session is about to expire. Do you want to reset it?') {
     $config->set('message', 'We are about to log you out for inactivity. If we do, you will lose any unsaved work. Do you need more time?');
   }
-  $config->save(TRUE);
+  $config->save();
 }
 
 /**
@@ -85,5 +85,5 @@ function autologout_post_update_10101(&$sandbox) {
   if ($cookieHttpOnly === NULL || $cookieHttpOnly === TRUE) {
     $config->set('cookie_httponly', FALSE);
   }
-  $config->save(TRUE);
+  $config->save();
 }

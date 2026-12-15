@@ -1,0 +1,8 @@
+# Deprecations ignored while testing. The GitLab CI templates append Drupal
+# core's own list to this file.
+# See https://www.drupal.org/node/3285162 for more details.
+
+# UserRouteTest installs Contact and Shortcut to cover their user routes for as
+# long as a supported core version still ships them.
+%The module 'contact' is deprecated%
+%The module 'shortcut' is deprecated%

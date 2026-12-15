@@ -3,6 +3,8 @@
 namespace Drupal\Tests\search_api\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -11,6 +13,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group search_api
  */
 #[RunTestsInSeparateProcesses]
+#[Group('search_api')]
 class LocalTasksTest extends KernelTestBase {
 
   /**
@@ -26,6 +29,7 @@ class LocalTasksTest extends KernelTestBase {
    *
    * @dataProvider getPageRoutesServer
    */
+  #[DataProvider('getPageRoutesServer')]
   public function testLocalTasksServer(string $route): void {
     $tasks = [
       0 => [
@@ -58,6 +62,7 @@ class LocalTasksTest extends KernelTestBase {
    *
    * @dataProvider getPageRoutesIndex
    */
+  #[DataProvider('getPageRoutesIndex')]
   public function testLocalTasksIndex(string $route): void {
     $tasks = [
       0 => [
@@ -89,9 +94,9 @@ class LocalTasksTest extends KernelTestBase {
   /**
    * Asserts integration for local tasks.
    *
-   * @param $route_name
+   * @param string $route_name
    *   Route name to base task building on.
-   * @param $expected_tasks
+   * @param array<int, list<string>> $expected_tasks
    *   A list of tasks groups by level expected at the given route.
    */
   protected function assertLocalTasks(string $route_name, array $expected_tasks): void {

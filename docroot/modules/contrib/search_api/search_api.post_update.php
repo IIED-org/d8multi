@@ -36,7 +36,7 @@ function search_api_post_update_fix_index_dependencies_orders(&$sandbox = NULL) 
  * In some cases, Views creates Search API views with the default "views_query"
  * query type instead of "search_api_query".
  */
-function search_api_post_update_views_query_type() {
+function search_api_post_update_views_query_type(): ?TranslatableMarkup {
   $config_factory = \Drupal::configFactory();
   $changed_cache = [];
 
@@ -115,4 +115,12 @@ function search_api_post_update_views_cache_none(): ?TranslatableMarkup {
   }
 
   return NULL;
+}
+
+/**
+ * Clear Views results cached before they varied by item access.
+ */
+function search_api_post_update_views_results_cache_access(): void {
+  // Results cached by earlier versions were shared between users regardless
+  // of item access. Running this update clears all caches, removing them.
 }

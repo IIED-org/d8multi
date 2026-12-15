@@ -1,0 +1,32 @@
+# Based on the GitLab Templates default (assets/phpstan.neon). GitLab CI uses
+# this file instead of the default when it exists.
+parameters:
+  level: 0
+  fileExtensions:
+    - php
+    - module
+    - inc
+    - install
+    - theme
+    - profile
+  excludePaths:
+    analyse:
+      # Drupal 12 removed migrate_drupal, whose DrupalSqlBase this Drupal 6
+      # and 7 migration source extends. PHPStan cannot ignore an unknown
+      # parent class. 2.x keeps the migration for Drupal 10 and 11, and
+      # changing the parent class would break subclasses.
+      - src/Plugin/migrate/source/AutologoutRoles.php
+  reportUnmatchedIgnoredErrors: false
+  ignoreErrors:
+    # new static() is a best practice in Drupal, so we cannot fix that.
+    - "#^Unsafe usage of new static#"
+    # Drupal 10 uses PHPUnit 9, which does not have the PHPUnit attribute
+    # classes. PHPUnit 9 ignores the attributes and reads the annotations.
+    -
+      identifier: attribute.notFound
+      path: tests/*
+    # The BC fallback for subclasses that call the old constructor. Drupal 10's
+    # phpstan-drupal reports it without the identifier of the inline ignore.
+    -
+      message: "#^\\\\Drupal calls should be avoided in classes#"
+      path: src/Form/AutologoutBlockForm.php

@@ -4,9 +4,6 @@
  */
 
 (function ($, Drupal) {
-
-  'use strict';
-
   /**
    * Attaches or detaches behaviors, except the ones we do not want.
    *
@@ -19,13 +16,16 @@
    */
   Drupal.runEmbedBehaviors = function (action, context, settings) {
     // Do not run the excluded behaviors.
-    var stashed = {};
+    const stashed = {};
     $.each(Drupal.embed.excludedBehaviors, function (i, behavior) {
       stashed[behavior] = Drupal.behaviors[behavior];
       delete Drupal.behaviors[behavior];
     });
     // Run the remaining behaviors.
-    (action === 'attach' ? Drupal.attachBehaviors : Drupal.detachBehaviors)(context, settings);
+    (action === 'attach' ? Drupal.attachBehaviors : Drupal.detachBehaviors)(
+      context,
+      settings,
+    );
     // Put the stashed behaviors back in.
     $.extend(Drupal.behaviors, stashed);
   };
@@ -46,26 +46,31 @@
    * @param {number} [status]
    *   The HTTP status code.
    */
-  Drupal.AjaxCommands.prototype.embed_insert = function (ajax, response, status) {
-    var $target = $(ajax.element);
+  Drupal.AjaxCommands.prototype.embed_insert = function (
+    ajax,
+    response,
+    status,
+  ) {
+    const $target = $(ajax.element);
     // No need to detach behaviors here, the widget is created fresh each time.
     $target.html(response.data);
-    Drupal.runEmbedBehaviors('attach', $target.get(0), response.settings || ajax.settings);
+    Drupal.runEmbedBehaviors(
+      'attach',
+      $target.get(0),
+      response.settings || ajax.settings,
+    );
   };
 
   /**
    * Stores settings specific to Embed module.
    */
   Drupal.embed = {
-
     /**
      * A list of behaviors which are to be excluded while attaching/detaching.
      *
      * - Drupal.behaviors.editor, to avoid editor inception.
      * - Drupal.behaviors.contextual, to keep contextual links hidden.
      */
-    excludedBehaviors: ['editor', 'contextual']
-
+    excludedBehaviors: ['editor', 'contextual'],
   };
-
 })(jQuery, Drupal);

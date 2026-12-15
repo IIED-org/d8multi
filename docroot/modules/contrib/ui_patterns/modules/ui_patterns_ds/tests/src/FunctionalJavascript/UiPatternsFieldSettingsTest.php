@@ -54,25 +54,25 @@ class UiPatternsFieldSettingsTest extends WebDriverTestBase {
     $this->drupalLogin($user);
 
     // Visit Article's default display settings page.
-    $this->drupalGet('/admin/structure/types/manage/article/display');
+    $this->drupalGet('/admin/structure/types/manage/article/display/default');
 
-    // Click on Body field display settings.
-    $page->pressButton('body_plugin_settings_edit');
+    // Click on Content field display settings.
+    $page->pressButton('field_content_plugin_settings_edit');
     $assert_session->assertWaitOnAjaxRequest();
 
     // Select "Pattern" field template.
     $page->selectFieldOption('Choose a Field Template', 'Pattern');
 
     // Choose test pattern.
-    $page->selectFieldOption('fields[body][settings_edit_form][third_party_settings][ds][ft][settings][pattern]', 'Field');
+    $page->selectFieldOption('fields[field_content][settings_edit_form][third_party_settings][ds][ft][settings][pattern]', 'Field');
 
     // Choose test variant.
     $page->selectFieldOption('Variant', 'Overridden');
 
     // Map pattern fields.
-    $page->selectFieldOption('Destination for Body', '- Hidden -');
-    $page->selectFieldOption('Destination for Body: value', 'Value');
-    $page->selectFieldOption('Destination for Body: format', 'Format');
+    $page->selectFieldOption('Destination for Content', '- Hidden -');
+    $page->selectFieldOption('Destination for Content: value', 'Value');
+    $page->selectFieldOption('Destination for Content: format', 'Format');
 
     // Submit field settings.
     // @todo Make sure values are persisted when re-editing the field settings.
@@ -86,7 +86,7 @@ class UiPatternsFieldSettingsTest extends WebDriverTestBase {
     $display = EntityViewDisplay::load("node.article.default");
 
     // Assert existence of third party settings.
-    $third_party_settings = $display->getComponent('body')['third_party_settings'];
+    $third_party_settings = $display->getComponent('field_content')['third_party_settings'];
     $this->assertNotEmpty($third_party_settings['ds']['ft'], "Field template settings not found.");
 
     // Assert settings value.
@@ -99,12 +99,12 @@ class UiPatternsFieldSettingsTest extends WebDriverTestBase {
     $this->assertNotEmpty($settings['settings']['pattern_mapping'], "Pattern mapping is empty.");
 
     $mapping = $settings['settings']['pattern_mapping'];
-    $this->assertArrayNotHasKey('ds_field_template:body', $mapping, "Body mapping found.");
-    $this->assertArrayHasKey('ds_field_template:body__value', $mapping, "Body value mapping not found.");
-    $this->assertArrayHasKey('ds_field_template:body__format', $mapping, "Body format mapping not found.");
+    $this->assertArrayNotHasKey('ds_field_template:field_content', $mapping, "Content mapping found.");
+    $this->assertArrayHasKey('ds_field_template:field_content__value', $mapping, "Content value mapping not found.");
+    $this->assertArrayHasKey('ds_field_template:field_content__format', $mapping, "Content format mapping not found.");
 
-    $this->assertEquals($mapping['ds_field_template:body__value']['destination'], 'value', "Body value mapping not valid.");
-    $this->assertEquals($mapping['ds_field_template:body__format']['destination'], 'format', "Body format mapping not valid.");
+    $this->assertEquals($mapping['ds_field_template:field_content__value']['destination'], 'value', "Content value mapping not valid.");
+    $this->assertEquals($mapping['ds_field_template:field_content__format']['destination'], 'format', "Content format mapping not valid.");
   }
 
 }

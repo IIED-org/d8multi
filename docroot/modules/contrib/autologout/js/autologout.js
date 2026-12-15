@@ -104,32 +104,40 @@
         paddingTimer = setTimeout(fn, delay);
       }
 
+      // init() and the functions below call each other, so no declaration
+      // order avoids using one before it is defined. Function declarations
+      // are hoisted, so this is safe.
       function init() {
         const noDialog = settings.autologout.no_dialog;
         if (settings.activity) {
+          // eslint-disable-next-line no-use-before-define
           refresh();
-        }
-        else {
+        } else {
           // The user has not been active, ask them if they want to stay logged
           // in and start the logout timer.
+          // eslint-disable-next-line no-use-before-define
           schedulePadding(confirmLogout, localSettings.timeout_padding);
           // While the countdown timer is going, lookup the remaining time. If
           // there is more time remaining (i.e. a user is navigating in another
           // tab), then reset the timer for opening the dialog.
-          Drupal.Ajax['autologout.getTimeLeft'].autologoutGetTimeLeft(function (time) {
-            if (time > 0) {
-              clearTimeout(paddingTimer);
-              schedule(init, time);
-            }
-            else {
-              // Logout user right away without displaying a confirmation dialog.
-              if (noDialog) {
-                logout();
-                return;
+          Drupal.Ajax['autologout.getTimeLeft'].autologoutGetTimeLeft(
+            function (time) {
+              if (time > 0) {
+                clearTimeout(paddingTimer);
+                schedule(init, time);
+              } else {
+                // Logout user right away without displaying a confirmation
+                // dialog.
+                if (noDialog) {
+                  // eslint-disable-next-line no-use-before-define
+                  logout();
+                  return;
+                }
+                // eslint-disable-next-line no-use-before-define
+                theDialog = dialog();
               }
-              theDialog = dialog();
-            }
-          });
+            },
+          );
         }
       }
 
@@ -148,11 +156,10 @@
           const logoutUrl = localSettings.alt_logout_url;
           triggerLogoutEvent('alternative', logoutUrl);
           window.location = logoutUrl;
-        }
-        else {
+        } else {
           $.ajax({
             url: localSettings.ajax_logout_url,
-            type: "POST",
+            type: 'POST',
             beforeSend(xhr) {
               xhr.setRequestHeader('X-Requested-With', {
                 toString() {
@@ -165,10 +172,12 @@
               triggerLogoutEvent('normal', logoutUrl);
               window.location = logoutUrl;
             },
-            error(XMLHttpRequest, textStatus) {
-              if (XMLHttpRequest.status === 403 || XMLHttpRequest.status === 404) {
-                window.location = localSettings.redirect_url;
-              }
+            error() {
+              // Leave the page whatever the failure. When an SSO module
+              // redirects the logout to its identity provider, the browser
+              // blocks the cross-origin response and the request fails with
+              // status 0, although the session has already ended.
+              window.location = localSettings.redirect_url;
             },
           });
         }
@@ -181,8 +190,7 @@
       function keepAlive() {
         if (!document.hidden) {
           Drupal.Ajax['autologout.refresh'].autologoutRefresh(keepAlive);
-        }
-        else {
+        } else {
           schedule(keepAlive, localSettings.timeout);
         }
       }
@@ -196,14 +204,15 @@
           currentDialog = null;
         }
 
-        Drupal.Ajax['autologout.getTimeLeft'].autologoutGetTimeLeft(function (time) {
-          if (time > 0) {
-            schedule(init, time);
-          }
-          else {
-            logout();
-          }
-        });
+        Drupal.Ajax['autologout.getTimeLeft'].autologoutGetTimeLeft(
+          function (time) {
+            if (time > 0) {
+              schedule(init, time);
+            } else {
+              logout();
+            }
+          },
+        );
       }
 
       function dialog() {
@@ -214,11 +223,15 @@
         if (!disableButtons) {
           const yesButton = settings.autologout.yes_button;
           buttons[Drupal.t(yesButton)] = function () {
-            setCookie('Drupal.visitor.autologout_login', Math.round((new Date()).getTime() / 1000), {
-              expires: localSettings.cookie_lifetime,
-              secure: localSettings.cookie_secure,
-              samesite: localSettings.cookie_samesite,
-            });
+            setCookie(
+              'Drupal.visitor.autologout_login',
+              Math.round(new Date().getTime() / 1000),
+              {
+                expires: localSettings.cookie_lifetime,
+                secure: localSettings.cookie_secure,
+                samesite: localSettings.cookie_samesite,
+              },
+            );
             clearTimeout(paddingTimer);
             stayLoggedIn = true;
             if (currentDialog) {
@@ -238,7 +251,9 @@
           };
         }
 
-        const $modal = $(`<div id="autologout-confirm">${localSettings.message}</div>`);
+        const $modal = $(
+          `<div id="autologout-confirm">${localSettings.message}</div>`,
+        );
         const modalSettings = {
           modal: true,
           closeOnEscape: false,
@@ -274,32 +289,39 @@
       if (localSettings.refresh_only) {
         // On pages where user shouldn't be logged out, don't set the timer.
         schedule(keepAlive, localSettings.timeout);
-      }
-      else {
+      } else {
         settings.activity = false;
         if (localSettings.logout_regardless_of_activity) {
           // Ignore users activity and set timeout.
-          const timestamp = Math.round((new Date()).getTime() / 1000);
+          const timestamp = Math.round(new Date().getTime() / 1000);
           const loginTime = getCookie('Drupal.visitor.autologout_login');
           const difference = (timestamp - loginTime) * 1000;
 
           schedule(init, Math.max(0, localSettings.timeout - difference));
-        }
-        else {
+        } else {
           // Bind formUpdated events to preventAutoLogout event.
-          document.body.addEventListener('formUpdated', debounce(function () {
-            document.body.dispatchEvent(new Event('preventAutologout'));
-          }));
+          document.body.addEventListener(
+            'formUpdated',
+            debounce(function () {
+              document.body.dispatchEvent(new Event('preventAutologout'));
+            }),
+          );
 
           // Bind mousemove events to preventAutoLogout event.
-          document.body.addEventListener('mousemove', debounce(function () {
-            document.body.dispatchEvent(new Event('preventAutologout'));
-          }));
+          document.body.addEventListener(
+            'mousemove',
+            debounce(function () {
+              document.body.dispatchEvent(new Event('preventAutologout'));
+            }),
+          );
 
           // Replaces the CKEditor5 check because keyup should always prevent autologout.
-          document.body.addEventListener('keyup', debounce(function () {
-            document.body.dispatchEvent(new Event('preventAutologout'));
-          }));
+          document.body.addEventListener(
+            'keyup',
+            debounce(function () {
+              document.body.dispatchEvent(new Event('preventAutologout'));
+            }),
+          );
 
           document.body.addEventListener('preventAutologout', function () {
             // When the preventAutologout event fires, we set activity to true.
@@ -343,18 +365,29 @@
           if (typeof response === 'string') {
             response = JSON.parse(response);
           }
-          if (typeof response[0].command === 'string' && response[0].command === 'alert') {
+          if (
+            typeof response[0].command === 'string' &&
+            response[0].command === 'alert'
+          ) {
             // In the event of an error, we can assume user has been logged out.
             window.location = localSettings.redirect_url;
           }
 
           // Loop through response to get correct keys.
           Object.keys(response).forEach(function (key) {
-            if (response[key].command === 'settings' && typeof response[key].settings.time !== 'undefined') {
+            if (
+              response[key].command === 'settings' &&
+              typeof response[key].settings.time !== 'undefined'
+            ) {
               callback(response[key].settings.time);
             }
-            if (response[key].command === 'insert' && response[key].selector === '#timer' && typeof response[key].data !== 'undefined') {
-              response[key].data = `<div id="timer" style="display: none;">${response[key].data}</div>`;
+            if (
+              response[key].command === 'insert' &&
+              response[key].selector === '#timer' &&
+              typeof response[key].data !== 'undefined'
+            ) {
+              response[key].data =
+                `<div id="timer" style="display: none;">${response[key].data}</div>`;
             }
           });
 
@@ -364,8 +397,7 @@
 
         try {
           $.ajax(ajax.options);
-        }
-        catch (e) {
+        } catch (e) {
           ajax.ajaxing = false;
         }
       };
@@ -405,7 +437,10 @@
           if (typeof response === 'string') {
             response = JSON.parse(response);
           }
-          if (typeof response[0].command === 'string' && response[0].command === 'alert') {
+          if (
+            typeof response[0].command === 'string' &&
+            response[0].command === 'alert'
+          ) {
             // In the event of an error, we can assume the user has been logged out.
             window.location = localSettings.redirect_url;
           }

@@ -10,9 +10,10 @@ autologout.alt_logout:
   path: '/autologout_alt_logout'
   defaults:
     _controller: '\Drupal\autologout\Controller\AutologoutController::altLogout'
+  options:
+    no_cache: TRUE
   requirements:
-    _user_is_logged_in: 'TRUE'
-    _csrf_token: 'TRUE'
+    _autologout_alt_logout_access: 'TRUE'
 
 autologout.ajax_logout:
   path: '/autologout_ajax_logout'

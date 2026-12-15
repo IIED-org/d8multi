@@ -6,7 +6,7 @@ dependencies:
     - field.storage.media.field_description
     - media.type.image
   module:
-    - text
+    - text_with_summary
 id: media.image.field_description
 field_name: field_description
 entity_type: media
@@ -24,4 +24,5 @@ default_value_callback: ''
 settings:
   display_summary: true
   required_summary: false
+  allowed_formats: {  }
 field_type: text_with_summary

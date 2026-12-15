@@ -33,7 +33,7 @@ class AutologoutSettingsForm extends ConfigFormBase {
    *
    * More at: https://developer.mozilla.org/en-US/docs/Web/API/setTimeout
    */
-  private $maxAllowedTimeout = 2147483;
+  protected $maxAllowedTimeout = 2147483;
 
   /**
    * The module manager service.
@@ -425,7 +425,7 @@ class AutologoutSettingsForm extends ConfigFormBase {
         $validate = $this->timeoutValidate($timeout, $max_timeout);
         if (!$validate) {
           // phpcs:ignore
-          $form_state->setErrorByName('table][' . $role . '][timeout', $this->t('%role role timeout must be an integer greater than 60, less then %max or 0 to disable autologout for that role.', ['%role' => $role, '%max' => $max_timeout]));
+          $form_state->setErrorByName('table][' . $role . '][timeout', $this->t('%role role timeout must be an integer greater than 60, less than %max or 0 to disable autologout for that role.', ['%role' => $role, '%max' => $max_timeout]));
         }
         $role_redirect_url = $new_stack[$role]['url'];
         if (!empty($role_redirect_url) && strpos($role_redirect_url, '/') !== 0) {
@@ -447,7 +447,7 @@ class AutologoutSettingsForm extends ConfigFormBase {
       $form_state->setErrorByName('max_timeout', $this->t('The max timeout must be an integer lower than or equal to %limit.', ['%limit' => $this->maxAllowedTimeout]));
     }
     elseif (!is_numeric($timeout) || ((int) $timeout != $timeout) || $timeout < 60 || $timeout > $max_timeout) {
-      $form_state->setErrorByName('timeout', $this->t('The timeout must be an integer greater than or equal to 60 and less then or equal to %max.', ['%max' => $max_timeout]));
+      $form_state->setErrorByName('timeout', $this->t('The timeout must be an integer greater than or equal to 60 and less than or equal to %max.', ['%max' => $max_timeout]));
     }
 
     $redirect_url = $values['redirect_url'];

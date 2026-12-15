@@ -1,0 +1,12 @@
+name: 'Autologout cross-origin logout test'
+type: module
+description: 'Redirects the AJAX logout request to another origin, as SSO modules do.'
+package: Testing
+hidden: true
+dependencies:
+  - autologout:autologout
+
+# Information added by Drupal.org packaging script on 2026-11-21
+version: '2.0.5'
+project: 'autologout'
+datestamp: 1795287255

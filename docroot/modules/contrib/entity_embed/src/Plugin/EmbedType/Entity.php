@@ -6,18 +6,19 @@ use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\PluginDependencyTrait;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\embed\Attribute\EmbedType;
 use Drupal\embed\EmbedType\EmbedTypeBase;
 use Drupal\entity_browser\EntityBrowserInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Entity embed type.
- *
- * @EmbedType(
- *   id = "entity",
- *   label = @Translation("Entity")
- * )
  */
+#[EmbedType(
+  id: 'entity',
+  label: new TranslatableMarkup('Entity'),
+)]
 class Entity extends EmbedTypeBase implements ContainerFactoryPluginInterface {
   use PluginDependencyTrait;
 

@@ -334,5 +334,3 @@ requirements:
 third_party_settings:
   captcha:
     replace_administration_mode: true
-  honeypot:
-    honeypot: true

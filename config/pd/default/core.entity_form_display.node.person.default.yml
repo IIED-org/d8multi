@@ -20,7 +20,7 @@ dependencies:
     - link
     - path
     - svg_image
-    - text
+    - text_with_summary
 third_party_settings:
   field_layout:
     id: layout_onecol

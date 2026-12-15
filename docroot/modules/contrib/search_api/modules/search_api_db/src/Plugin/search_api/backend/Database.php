@@ -311,7 +311,7 @@ class Database extends BackendPluginBase implements AutocompleteBackendInterface
    *   The data type plugin manager.
    */
   public function getDataTypePluginManager() {
-    return $this->dataTypePluginManager ?: \Drupal::service('plugin.manager.search_api.data_type');
+    return $this->dataTypePluginManager ?: \Drupal::getContainer()->get('plugin.manager.search_api.data_type');
   }
 
   /**
@@ -357,7 +357,7 @@ class Database extends BackendPluginBase implements AutocompleteBackendInterface
    *   The date formatter.
    */
   public function getDateFormatter() {
-    return $this->dateFormatter ?: \Drupal::service('date.formatter');
+    return $this->dateFormatter ?: \Drupal::getContainer()->get('date.formatter');
   }
 
   /**
@@ -380,7 +380,7 @@ class Database extends BackendPluginBase implements AutocompleteBackendInterface
    *   The event dispatcher.
    */
   public function getEventDispatcher() {
-    return $this->eventDispatcher ?: \Drupal::service('event_dispatcher');
+    return $this->eventDispatcher ?: \Drupal::getContainer()->get('event_dispatcher');
   }
 
   /**
@@ -403,7 +403,7 @@ class Database extends BackendPluginBase implements AutocompleteBackendInterface
    *   The data type helper.
    */
   public function getDataTypeHelper() {
-    return $this->dataTypeHelper ?: \Drupal::service('search_api.data_type_helper');
+    return $this->dataTypeHelper ?: \Drupal::getContainer()->get('search_api.data_type_helper');
   }
 
   /**
@@ -604,6 +604,7 @@ class Database extends BackendPluginBase implements AutocompleteBackendInterface
       'label' => $this->t('Phrase indexing'),
       // Passing a variable expression to t() is fine here since those same
       // values are passed as literals in buildConfigurationForm() above.
+      // phpcs:ignore Drupal.Semantics.FunctionT.NotLiteralString
       'info' => $this->t(ucfirst($this->configuration['phrase'])),
     ];
 
@@ -929,7 +930,7 @@ class Database extends BackendPluginBase implements AutocompleteBackendInterface
     // We prevent this by adding an extra underscore (which is also the proposed
     // solution in the original core issue).
     //
-    // @todo: Remove when #2625664 lands in Core. See #2625722 for a patch that
+    // @todo Remove when #2625664 lands in Core. See #2625722 for a patch that
     // implements this.
     try {
       $this->database->schema()->addIndex($db['table'], '_' . $column, $index_spec, $table_spec);
@@ -1588,6 +1589,11 @@ class Database extends BackendPluginBase implements AutocompleteBackendInterface
     catch (\Exception $e) {
       $transaction->rollBack();
       throw $e;
+    }
+
+    // @todo Remove "if" once we depend on Drupal 11.3+.
+    if (method_exists($transaction, 'commitOrRelease')) {
+      $transaction->commitOrRelease();
     }
   }
 

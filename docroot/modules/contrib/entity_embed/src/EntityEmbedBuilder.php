@@ -59,7 +59,11 @@ class EntityEmbedBuilder implements EntityEmbedBuilderInterface {
       'data-entity-embed-display-settings' => [],
     ];
 
-    // If the data-entity-embed-display-settings isn't an array reset  it,
+    // Content saved before 8.x-1.8 can have an empty attribute: don't log it.
+    if ($context['data-entity-embed-display-settings'] === '' || $context['data-entity-embed-display-settings'] === NULL) {
+      $context['data-entity-embed-display-settings'] = [];
+    }
+    // If the data-entity-embed-display-settings isn't an array, reset it,
     // otherwise we'll encounter a fatal error when calling
     // $this->buildEntityEmbedDisplayPlugin() further down the line.
     if (!is_array($context['data-entity-embed-display-settings'])) {

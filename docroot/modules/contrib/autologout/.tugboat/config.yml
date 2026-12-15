@@ -38,8 +38,10 @@ services:
         set -eux
         cd $DRUPAL_COMPOSER_ROOT
         composer install --optimize-autoloader
-        # Update this module, including all dependencies.
-        composer update drupal/autologout --with-all-dependencies
+        # Update only this module. Updating its dependencies as well pulls
+        # drupal/core into the update, which fails whenever the image's locked
+        # core version is affected by a security advisory.
+        composer update drupal/autologout
         vendor/bin/drush --yes updb
         vendor/bin/drush cache:rebuild
   mysql:

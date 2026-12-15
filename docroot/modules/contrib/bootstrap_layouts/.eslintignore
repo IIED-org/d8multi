@@ -1,0 +1,5 @@
+node_modules/
+# The webship-js config is Node code, linted by the 'eslint (webship-js config)' job.
+tests/
+cucumber.js
+cucumber.shared.js

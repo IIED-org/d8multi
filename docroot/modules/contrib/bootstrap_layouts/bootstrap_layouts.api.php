@@ -14,7 +14,7 @@ use Drupal\Component\Utility\Unicode;
  *   An associative array groups keyed by group machine name, containing
  *   another associative array containing key/value pairs where the class
  *   is the key and a human readable label is the the value.
- * @param $groups
+ * @param array $groups
  *   An associative array groups labels keyed by group machine name.
  *
  * @see \Drupal\bootstrap_layouts\BootstrapLayoutsManager::getClassOptions

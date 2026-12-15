@@ -8,6 +8,9 @@ use Drupal\Component\Plugin\DerivativeInspectionInterface;
 use Drupal\Component\Plugin\PluginInspectionInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 
+/**
+ * Defines the interface for Bootstrap Layouts update plugins.
+ */
 interface BootstrapLayoutsUpdateInterface extends ContainerFactoryPluginInterface, DerivativeInspectionInterface, PluginInspectionInterface {
 
   /**
@@ -27,8 +30,7 @@ interface BootstrapLayoutsUpdateInterface extends ContainerFactoryPluginInterfac
    *   Any static YAML data found for the update.
    * @param bool $display_messages
    *   Flag determining whether a message will be displayed indicating whether
-   *   the layout was processed successfully or not.
-
+   *   the layout was processed successfully or not.   *.
    */
   public function update(BootstrapLayoutsManager $manager, array $data = [], $display_messages = TRUE);
 

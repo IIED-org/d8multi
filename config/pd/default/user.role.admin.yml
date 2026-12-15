@@ -30,7 +30,6 @@ dependencies:
     - facets
     - file
     - filter
-    - honeypot
     - image
     - media
     - node
@@ -91,7 +90,6 @@ permissions:
   - 'administer entity usage'
   - 'administer facets'
   - 'administer filters'
-  - 'administer honeypot'
   - 'administer image styles'
   - 'administer media'
   - 'administer media types'

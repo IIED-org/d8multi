@@ -6,7 +6,7 @@ use Drupal\bootstrap_layouts\BootstrapLayout;
 use Drupal\bootstrap_layouts\Plugin\BootstrapLayouts\BootstrapLayoutsUpdateBase;
 
 /**
- * Bootstrap Layouts Update 8402
+ * Bootstrap Layouts Update 8402.
  *
  * Fix "1 Column (stacked)" regions.
  *

@@ -13,6 +13,12 @@ parameters:
     ignoreErrors:
         # new static() is a best practice in Drupal, so we cannot fix that.
         - "#^Unsafe usage of new static#"
+        # Drupal 10 doesn't have these classes. PHP ignores attributes whose
+        # class doesn't exist.
+        # @todo Remove once the module requires Drupal 11.1.
+        - "#^Attribute class PHPUnit\\\\Framework\\\\Attributes\\\\.* does not exist#"
+        - "#^Attribute class Drupal\\\\Core\\\\Hook\\\\Attribute\\\\.* does not exist#"
+        - "#^Attribute class Drupal\\\\Core\\\\Entity\\\\Attribute\\\\ContentEntityType does not exist#"
     paths:
         - .
     excludePaths:
